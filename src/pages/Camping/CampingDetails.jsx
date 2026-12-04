@@ -13,6 +13,9 @@ import {
 } from "../../utils/listingParsers";
 import BookingCTA from "../../components/BookingCTA";
 import PaidRegisterLink from "../../components/PaidRegisterLink";
+import StayTypePicker from "../../components/StayTypePicker";
+import { activeStayTypes, stayCapacityLabel, stayPerLabel, stayPriceLabel, stayStartingStay } from "../../../shared/stayTypes.js";
+import { downloadItineraryPdf, itineraryFileName } from "../../utils/itineraryPdf";
 import { createWhatsAppInquiryUrl } from "../../utils/leadActions";
 import { productService } from "../../services/product.service";
 import { useSeo } from "../../seo/useSeo";
@@ -24,6 +27,7 @@ import { pickupGroups } from "../../utils/tripDisplay";
 import { buildProductPageSeo, productSeo } from "../../seo/publicSeo";
 import NotFound from "../NotFound";
 import { upcomingLabels } from "../../utils/upcomingDate";
+import { dailyAvailabilityLabel, dailyDateRange, formatIsoDateLabel, isDateInDailyRange } from "../../../shared/productAvailability.js";
 
 const CAMPING_PREVIEW_KEY = "gt_camping_preview";
 
@@ -117,7 +121,10 @@ export default function CampingDetails() {
   const { id } = useParams();
   const [activeImage, setActiveImage] = useState(0);
   const [openFaq, setOpenFaq] = useState(null);
+  const [selectedStayDate, setSelectedStayDate] = useState("");
+  const [dateHint, setDateHint] = useState("");
   const [remoteCamp, setRemoteCamp] = useState(null);
+  const [stayId, setStayId] = useState(""); // chosen stay type (see StayTypePicker)
   // true once the live catalogue lookup has finished (so an unknown slug shows 404, not a flash while loading)
   const [lookupDone, setLookupDone] = useState(false);
 
@@ -162,6 +169,12 @@ export default function CampingDetails() {
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [id]);
 
+  useEffect(() => {
+    if (window.location.hash !== "#pick-date") return;
+    const node = document.getElementById("pick-date");
+    if (node) node.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [id, remoteCamp]);
+
   const pageSeo = useMemo(
     () => buildProductPageSeo({ section: "camping", slug: id, item: camp ? { ...camp, faq: camp.faq || camp.faqs?.map((f) => `${f.q}|${f.a}`).join("\n") } : null }),
     [id, camp]
@@ -177,10 +190,18 @@ export default function CampingDetails() {
   }, [viewItemKey]);
   useWhatsappTrip(camp ? {
     id, name: camp.name, type: "camping",
-    dates: (camp.nextDates || []).map(String), // same labels as the "Next dates" list on the page
+    dates: dailyAvailabilityLabel(camp)
+      ? [dailyAvailabilityLabel(camp), selectedStayDate && formatIsoDateLabel(selectedStayDate)].filter(Boolean)
+      : (camp.nextDates || []).map(String),
     pickups: pickupLabels(pickupGroups(camp.departurePlans)),
   } : null);
   const seoCopy = productSeo(camp);
+  const stays = useMemo(() => activeStayTypes(camp || {}), [camp]);
+  const selectedStay = stays.find((st) => st.id === stayId) || null;
+  const startingStay = stays.length ? stayStartingStay(camp) : null;
+  const fromPrice = startingStay?.price ?? camp?.price;
+  const priceUnitStay = selectedStay || startingStay;
+  const pricePerLabel = priceUnitStay ? stayPerLabel(priceUnitStay) : "/person";
 
   if (!camp) {
     if (!lookupDone) return <div className="container py-5 text-center text-muted" data-testid="product-loading">Loading…</div>;
@@ -192,11 +213,66 @@ export default function CampingDetails() {
     );
   }
 
+  const dailyRange = dailyDateRange(camp);
+  const dailyLabel = dailyAvailabilityLabel(camp);
+  const stayDateValid = dailyRange ? isDateInDailyRange(camp, selectedStayDate) : true;
+  const stayDateLabel = stayDateValid && selectedStayDate ? formatIsoDateLabel(selectedStayDate) : "";
+  const bookingDate = stayDateLabel || (dailyRange ? "" : (camp.nextDates?.[0] || ""));
+
+  // "Download PDF": saves a real PDF (never the print window). Pratik t144u.
+  const downloadPdf = () => {
+    const days = [];
+    camp.itinerary.forEach((row) => {
+      const title = row.day || "Itinerary";
+      let d = days.find((x) => x.title === title);
+      if (!d) { d = { title, rows: [] }; days.push(d); }
+      d.rows.push({ time: row.time, text: row.description });
+    });
+    const model = {
+      kicker: camp.badge || "",
+      title: camp.name,
+      subtitle: [camp.location, camp.duration].filter(Boolean).join("  |  "),
+      stats: [
+        { label: "Location", value: camp.location },
+        { label: "Duration", value: camp.duration },
+        { label: "Type", value: camp.type },
+        { label: "Starting price", value: fromPrice ? stayPriceLabel(fromPrice, startingStay || { pricingUnit: "person" }).replace(/^₹/, "₹") : "" },
+      ],
+      sections: [
+        { heading: "About", paragraphs: camp.overviewParagraphs },
+        { heading: "Stay options", pairs: stays.map((st) => ({ label: st.name, value: [stayPriceLabel(st.price, st), stayCapacityLabel(st), (st.amenities || []).join(", "), st.description].filter(Boolean).join(" | ") })) },
+        { heading: "Camp details", pairs: camp.eventDetails.map((d) => ({ label: d.title, value: d.detail })) },
+        { heading: "Highlights", bullets: camp.highlights.map((h) => (h.detail ? `${h.title} - ${h.detail}` : h.title)) },
+        { heading: "Upcoming dates", bullets: dailyLabel ? [dailyLabel] : camp.nextDates },
+        { heading: "Itinerary", days },
+        { heading: "Inclusions & Exclusions", columns: [{ heading: "Included", bullets: camp.included }, { heading: "Not included", bullets: camp.notIncluded }].filter((c) => c.bullets.length) },
+        { heading: "Things to carry", bullets: camp.thingsToCarry },
+        { heading: "Offers", bullets: camp.offers.map((o) => `${o.code} - ${o.desc}`) },
+        { heading: "How to reach", bullets: camp.howToReach },
+        { heading: "Cancellation policy", bullets: camp.cancellationPolicy },
+        { heading: "Rules & regulations", bullets: camp.rules },
+      ],
+    };
+    downloadItineraryPdf(model, { filename: itineraryFileName(camp.slug || camp.name), sourceUrl: camp.itineraryPdfUrl || "" })
+      .catch(() => window.alert("Sorry, the PDF could not be created. Please try again or message us on WhatsApp."));
+  };
+
   const whatsappUrl = createWhatsAppInquiryUrl({
     packageName: camp.shortName || camp.name,
     location: camp.location,
     category: "Camping",
+    preferredDate: bookingDate,
   });
+
+  const requireStayDate = (event) => {
+    if (!dailyRange || stayDateValid) return false;
+    event.preventDefault();
+    setDateHint("Please pick a stay date first.");
+    const picker = document.getElementById("camp-stay-date");
+    picker?.focus();
+    picker?.scrollIntoView({ behavior: "smooth", block: "center" });
+    return true;
+  };
 
   return (
     <div style={{ background: "#f8fafc", minHeight: "100vh" }}>
@@ -233,8 +309,8 @@ export default function CampingDetails() {
             <div>
               <span style={{ fontSize: "0.8rem", opacity: 0.7 }}>Starting From</span>
               <div>
-                <span style={{ fontSize: "2rem", fontWeight: 900, color: "#6ee7b7" }}>₹{camp.price}</span>
-                <span style={{ fontSize: "0.85rem", opacity: 0.7, marginLeft: 6 }}>/person</span>
+                <span style={{ fontSize: "2rem", fontWeight: 900, color: "#6ee7b7" }}>₹{fromPrice}</span>
+                <span style={{ fontSize: "0.85rem", opacity: 0.7, marginLeft: 6 }}>{pricePerLabel}</span>
                 {camp.originalPrice ? (
                   <span style={{ fontSize: "0.85rem", opacity: 0.65, textDecoration: "line-through", marginLeft: 10 }}>
                     ₹{camp.originalPrice}
@@ -298,6 +374,8 @@ export default function CampingDetails() {
                 </div>
               </section>
             )}
+
+            <StayTypePicker stays={stays} selectedId={selectedStay?.id || ""} onSelect={setStayId} />
 
             <section style={{ background: "#fff", borderRadius: 18, padding: "24px 28px", border: "1px solid #e5e7eb", marginBottom: 24 }}>
               <h2 style={{ fontWeight: 800, color: "#1f2937", marginBottom: 14, fontSize: "1.08rem" }}>About This Campsite</h2>
@@ -462,19 +540,36 @@ export default function CampingDetails() {
           <div style={{ position: "sticky", top: 80 }}>
             <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 20, padding: 24, boxShadow: "0 4px 24px rgba(0,0,0,0.08)" }}>
               <div style={{ textAlign: "center", marginBottom: 20 }}>
-                <div style={{ fontSize: "0.82rem", color: "#6b7280" }}>Starting From</div>
+                <div style={{ fontSize: "0.82rem", color: "#6b7280" }}>{selectedStay ? `${selectedStay.name} — ` : ""}{selectedStay ? "Your price" : "Starting From"}</div>
                 <div>
-                  <span style={{ fontSize: "2rem", fontWeight: 900, color: "#059669" }}>₹{camp.price}</span>
+                  <span style={{ fontSize: "2rem", fontWeight: 900, color: "#059669" }}>₹{selectedStay ? selectedStay.price : fromPrice}</span>
                   {camp.originalPrice ? (
                     <span style={{ fontSize: "0.85rem", color: "#9ca3af", textDecoration: "line-through", marginLeft: 8 }}>
                       ₹{camp.originalPrice}
                     </span>
                   ) : null}
                 </div>
-                <div style={{ fontSize: "0.75rem", color: "#6b7280" }}>per person · {camp.duration?.toLowerCase() || "overnight"}</div>
+                <div style={{ fontSize: "0.75rem", color: "#6b7280" }}>{pricePerLabel.replace(/^\//, "per ")} · {camp.duration?.toLowerCase() || "overnight"}</div>
               </div>
 
-              {camp.nextDates.length > 0 ? (
+              {dailyRange ? (
+                <div id="pick-date" style={{ marginBottom: 16 }}>
+                  <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#374151", marginBottom: 6 }}>Pick a stay date</div>
+                  <p style={{ fontSize: "0.78rem", color: "#065f46", fontWeight: 600, marginBottom: 8 }}>{dailyLabel}</p>
+                  <label htmlFor="camp-stay-date" className="visually-hidden">Stay date</label>
+                  <input
+                    id="camp-stay-date"
+                    data-testid="camp-stay-date"
+                    type="date"
+                    min={dailyRange.min}
+                    max={dailyRange.max}
+                    value={selectedStayDate}
+                    onChange={(e) => { setSelectedStayDate(e.target.value); setDateHint(""); }}
+                    style={{ width: "100%", border: "1px solid #bbf7d0", borderRadius: 10, padding: "10px 12px", fontSize: "0.9rem", color: "#065f46", fontWeight: 700, background: "#f0fdf4" }}
+                  />
+                  {dateHint ? <div style={{ color: "#b91c1c", fontSize: "0.78rem", fontWeight: 600, marginTop: 6 }}>{dateHint}</div> : null}
+                </div>
+              ) : camp.nextDates.length > 0 ? (
                 <div style={{ marginBottom: 16 }}>
                   <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#374151", marginBottom: 8 }}>Upcoming Dates</div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -505,24 +600,32 @@ export default function CampingDetails() {
                 <BookingCTA
                   trek={{
                     name: camp.shortName || camp.name,
-                    price: camp.price,
+                    price: selectedStay ? selectedStay.price : fromPrice,
+                    fees: stayPriceLabel(selectedStay ? selectedStay.price : fromPrice, priceUnitStay || { pricingUnit: "person" }),
                     location: camp.location,
                     productType: "camping",
-                    nextDate: camp.nextDates?.[0] || "",
+                    nextDate: bookingDate,
+                    note: selectedStay ? `🏕 Stay: ${selectedStay.name}${stayCapacityLabel(selectedStay) ? ` (${stayCapacityLabel(selectedStay).toLowerCase()})` : ""}` : "",
                   }}
+                  selectedDate={bookingDate || null}
                   label="Book Now"
                   block
                   style={{ background: "#059669", color: "#fff", borderRadius: 10, padding: "12px 14px", fontWeight: 800, fontSize: "0.95rem", textDecoration: "none", minHeight: 44 }}
+                  onClick={requireStayDate}
                 />
                 <a
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={requireStayDate}
                   style={{ display: "block", background: "#ecfdf5", color: "#047857", borderRadius: 10, padding: "11px 14px", fontWeight: 700, fontSize: "0.9rem", textDecoration: "none", textAlign: "center", border: "1px solid #86efac" }}
                 >
                   WhatsApp Enquiry
                 </a>
-                <PaidRegisterLink slug={camp.slug} />
+                <button type="button" onClick={downloadPdf} data-testid="download-pdf" style={{ display: "block", width: "100%", background: "#fff", color: "#065f46", borderRadius: 10, padding: "11px 14px", fontWeight: 700, fontSize: "0.9rem", textAlign: "center", border: "1px solid #a7f3d0", cursor: "pointer" }}>
+                  Download PDF
+                </button>
+                <PaidRegisterLink slug={camp.slug} option={selectedStay?.name || ""} date={stayDateValid ? selectedStayDate : ""} />
               </div>
             </div>
           </div>

@@ -154,7 +154,7 @@ export default function RentalDetails() {
                       transition: "border 0.2s",
                     }}
                   >
-                    <img src={img} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    <img src={img} alt={`${item.name} — photo ${i + 1}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                   </div>
                 ))}
               </div>

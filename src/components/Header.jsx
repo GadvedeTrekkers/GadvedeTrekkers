@@ -5,6 +5,8 @@ import { CONTACT, telHref, whatsappHref } from "../config/contact";
 import { useSiteData } from "../config/siteContent";
 import { getAdminItems } from "../data/adminStorage";
 import { syncProductsFromApi } from "../api/getAll";
+import { Icon } from "./icons";
+import { useSiteContentWithFallbacks } from "../config/siteContent";
 
 function Header() {
   const [openMenu, setOpenMenu] = useState(null);
@@ -13,6 +15,8 @@ function Header() {
   const headerRef = useRef(null);
   const rentalCategories = ["Tents"];
   const { profile } = useSiteData(); // logo + company name from Admin → Profile Setup (re-renders when it loads)
+  // UI audit t151u: menu label editable in Admin → Site Content → "Menu labels" (default "College Visits").
+  const navLabels = useSiteContentWithFallbacks("site.navigation") || {};
   const [toursTick, setToursTick] = useState(0);
   // Tours menu = published tours from the catalogue (Admin → Tours), not a hand-written list.
   const featuredTours = getAdminItems("gt_tours")
@@ -82,7 +86,7 @@ function Header() {
       <div
         className={`gt-topbar d-none d-lg-block ${isScrolled ? "d-lg-none" : ""}`}
         style={{
-          backgroundColor: "#146c43",
+          backgroundColor: "#114e34",
           borderBottom: "1px solid rgba(255,255,255,0.15)",
           width: "100%",
         }}
@@ -91,8 +95,8 @@ function Header() {
           className="container d-flex align-items-center justify-content-center flex-wrap gap-2"
           style={{ minHeight: 34, padding: "6px 12px", fontSize: "0.85rem", lineHeight: 1.4, color: "#fff", fontWeight: 600 }}
         >
-          <span aria-hidden="true">📞</span>
-          <span>For More Details &amp; Registration – Call:</span>
+          <Icon name="phone" size={15} />
+          {navLabels.utilityText && <span>{navLabels.utilityText}</span>}
           {CONTACT.phones.map((phone, i) => (
             <span key={phone} className="d-inline-flex align-items-center gap-2">
               {i > 0 && <span aria-hidden="true" style={{ opacity: 0.6 }}>/</span>}
@@ -115,20 +119,20 @@ function Header() {
       </div>
 
     <nav
-         className="navbar navbar-expand-lg navbar-dark shadow-sm"
+         className="navbar navbar-expand-lg navbar-dark shadow-sm site-header"
          style={{ 
-           backgroundColor: "#198754", 
+           backgroundColor: "#1b7a4d", 
            paddingTop: isScrolled ? "0.25rem" : "0.25rem", 
            paddingBottom: isScrolled ? "0.25rem" : "0.25rem",
            transition: "all 0.3s ease"
          }}>
-      <div className="container">
+      <div className="container site-header__row">
 
         {/* LOGO + NAME */}
         <Link
-          className="navbar-brand d-flex align-items-center fw-semibold fs-5 text-white me-auto"
+          className="navbar-brand d-flex align-items-center fw-semibold fs-5 text-white me-auto site-logo"
           to="/"
-          style={{ minWidth: 0, transition: "all 0.3s ease" }}
+          style={{ transition: "all 0.3s ease" }}
         >
           <img
             src={profile?.logoUrl || logo}
@@ -153,11 +157,11 @@ function Header() {
         {/* Mobile phone number – shown between logo and hamburger */}
         <a
           href={telHref(CONTACT.phones[0])}
-          className="d-lg-none text-white text-decoration-none ms-auto me-2"
+          className="d-lg-none text-white text-decoration-none ms-auto me-2 gt-mobile-phone"
           style={{ fontSize: "0.78rem", whiteSpace: "nowrap", lineHeight: 1.4, padding: "4px 0" }}
           aria-label={`Call ${CONTACT.phones[0]}`}
         >
-          📞 {CONTACT.phones[0]}
+          <Icon name="phone" size={14} /> {CONTACT.phones[0]}
         </a>
 
         <button
@@ -205,17 +209,17 @@ function Header() {
                 </li>
                 <li>
                   <Link className="dropdown-item" to="/treks" onClick={closeMenus}>
-                    🥾 Treks
+                    <Icon name="trek" /> Treks
                   </Link>
                 </li>
                 <li>
                   <Link className="dropdown-item" to="/camping" onClick={closeMenus}>
-                    ⛺ Camping
+                    <Icon name="tent" /> Camping
                   </Link>
                 </li>
                 <li>
                   <Link className="dropdown-item" to="/tours" onClick={closeMenus}>
-                    🗺 Tours
+                    <Icon name="map" /> Tours
                   </Link>
                 </li>
                 {featuredTours.length > 0 && <li><hr className="dropdown-divider" /></li>}
@@ -266,7 +270,7 @@ function Header() {
                 ))}
                 <li>
                   <Link className="dropdown-item" to="/villas" onClick={closeMenus}>
-                    🏡 Villas
+                    <Icon name="villa" /> Villas
                   </Link>
                 </li>
               </ul>
@@ -280,7 +284,7 @@ function Header() {
 
             <li className="nav-item mx-3">
               <Link className="nav-link text-white" to="/industrial-visits" onClick={closeMenus}>
-                College Industrial Visits
+                {navLabels.collegeVisits}
               </Link>
             </li>
 
@@ -301,17 +305,17 @@ function Header() {
               <ul className={`dropdown-menu ${openMenu === "corporate" ? "show" : ""}`}>
                 <li>
                   <Link className="dropdown-item" to="/corporate/trek" onClick={closeMenus}>
-                    🏔 Corporate Trek
+                    <Icon name="trek" /> Corporate Trek
                   </Link>
                 </li>
                 <li>
                   <Link className="dropdown-item" to="/corporate/camping" onClick={closeMenus}>
-                    ⛺ Corporate Camping
+                    <Icon name="tent" /> Corporate Camping
                   </Link>
                 </li>
                 <li>
                   <Link className="dropdown-item" to="/corporate/team-building" onClick={closeMenus}>
-                    🤝 Team Building Activities
+                    <Icon name="users" /> Team Building Activities
                   </Link>
                 </li>
               </ul>
@@ -334,28 +338,46 @@ function Header() {
               <ul className={`dropdown-menu ${openMenu === "opportunities" ? "show" : ""}`}>
                 <li>
                   <Link className="dropdown-item" to="/partner" onClick={closeMenus}>
-                    🤝 Join Our Team
+                    <Icon name="users" /> Join Our Team
                   </Link>
                 </li>
                 <li>
                   <Link className="dropdown-item" to="/list-property" onClick={closeMenus}>
-                    🏠 List Your Property
+                    <Icon name="home" /> List Your Property
                   </Link>
                 </li>
                 <li>
                   <Link className="dropdown-item" to="/list-campsite" onClick={closeMenus}>
-                    ⛺ List Your Campsite
+                    <Icon name="tent" /> List Your Campsite
                   </Link>
                 </li>
                 <li>
                   <Link className="dropdown-item" to="/list-event" onClick={closeMenus}>
-                    📅 List Your Event
+                    <Icon name="calendar" /> List Your Event
                   </Link>
                 </li>
               </ul>
             </li>
 
           </ul>
+
+          {/* "Book now" pill (Pratik t154u mockup). Text: Admin → Site Content → "Menu labels"; link: same place,
+              empty = WhatsApp chat with the number from settings. */}
+          {navLabels.bookNowLabel && (
+            navLabels.bookNowLink && navLabels.bookNowLink.startsWith("/") ? (
+              <Link className="gt-book-now" to={navLabels.bookNowLink} onClick={closeMenus}>{navLabels.bookNowLabel}</Link>
+            ) : (
+              <a
+                className="gt-book-now"
+                href={navLabels.bookNowLink || whatsappHref("Hi! I'd like to book a trip.")}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={closeMenus}
+              >
+                {navLabels.bookNowLabel}
+              </a>
+            )
+          )}
         </div>
 
       </div>

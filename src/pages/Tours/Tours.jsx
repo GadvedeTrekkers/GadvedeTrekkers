@@ -10,6 +10,7 @@ import { pageSeo, SITE_ORIGIN, DEFAULT_OG, absoluteUrl, organizationNode } from 
 import { FALLBACK_IMAGE, handleImageError } from "../../utils/imageFallback";
 import { upcomingLabel } from "../../utils/upcomingDate";
 import { useSiteData } from "../../config/siteContent";
+import { Icon } from "../../components/icons";
 
 const REGION_ORDER = [
   "himachal",
@@ -158,7 +159,7 @@ function Tours() {
                     <h5 className="fw-bold">{tour.name}</h5>
 
                     <div className="mb-2">
-                      ⏱ <strong>{tour.duration}</strong>
+                      <Icon name="clock" size={14} /> <strong>{tour.duration}</strong>
                     </div>
 
                     <div className="mb-2">
@@ -170,7 +171,7 @@ function Tours() {
 
                     {upcomingLabel(tour.nextDate) && (
                       <div className="small mb-3">
-                        📅 <strong>Next:</strong> {tour.nextDate}
+                        <Icon name="calendar" size={14} /> <strong>Next:</strong> {tour.nextDate}
                       </div>
                     )}
 

@@ -101,11 +101,13 @@ export function createWhatsAppInquiryUrl({
   packageName,
   location,
   category,
+  preferredDate,
 }) {
   const message = buildWhatsAppMessage({
     packageName,
     location,
     category,
+    preferredDate,
   });
   return waSendUrl(message, phoneNumber);
 }

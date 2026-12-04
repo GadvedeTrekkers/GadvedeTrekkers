@@ -296,7 +296,7 @@ export default function VelasTurtleFestival() {
               <img src={mainImg} alt="Velas Turtle Festival" style={{ width: "100%", height: 340, objectFit: "cover", borderRadius: 10, marginBottom: 10 }} />
               <div style={{ display: "flex", gap: 8, overflowX: "auto" }}>
                 {gallery.map((img, i) => (
-                  <img key={i} src={img} alt="" onClick={() => setMainImg(img)}
+                  <img key={i} src={img} alt={`Velas Turtle Festival — photo ${i + 1}`} onClick={() => setMainImg(img)}
                     style={{ height: 70, width: 100, objectFit: "cover", borderRadius: 6, cursor: "pointer", flexShrink: 0, border: mainImg === img ? "2px solid #059669" : "2px solid transparent", opacity: mainImg === img ? 1 : 0.75, transition: "opacity 0.2s" }}
                   />
                 ))}

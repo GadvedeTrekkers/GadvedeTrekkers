@@ -7,6 +7,7 @@ import { realRating } from "../../utils/rating";
 import { buildBookingWhatsAppUrl } from "../../config/bookingConfig";
 import { getWhatsappNumber } from "../../config/whatsappSetting";
 import { upcomingLabel } from "../../utils/upcomingDate";
+import { Icon } from "../../components/icons";
 
 /* ─── Helpers ─────────────────────────────────────────────────────────────── */
 
@@ -155,7 +156,7 @@ function HeritageCard({ item }) {
 
         {/* Location + duration */}
         <p style={{ color: "#6b7280", fontSize: "0.8rem", margin: "0 0 8px" }}>
-          📍 {item.location} &nbsp;·&nbsp; ⏱ {item.duration}
+          <Icon name="pin" size={14} /> {item.location} &nbsp;·&nbsp; <Icon name="clock" size={14} /> {item.duration}
         </p>
 
         {/* Rating (only when the walk has real ratings) */}
@@ -185,11 +186,11 @@ function HeritageCard({ item }) {
         {/* Next date: shown only while it is still in the future */}
         {upcomingLabel(item.nextDate) ? (
           <div style={{ fontSize: "0.8rem", color: "#374151", marginBottom: 14 }}>
-            📅 <strong>Next batch:</strong> {item.nextDate}
+            <Icon name="calendar" size={14} /> <strong>Next batch:</strong> {item.nextDate}
           </div>
         ) : (
           <div style={{ fontSize: "0.8rem", color: "#374151", marginBottom: 14 }}>
-            📅 Dates on request. Message us on WhatsApp.
+            <Icon name="calendar" size={14} /> Dates on request. Message us on WhatsApp.
           </div>
         )}
 

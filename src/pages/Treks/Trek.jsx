@@ -5,7 +5,7 @@ import { getAdminItems, normaliseItem } from "../../data/adminStorage";
 import { tripDetailPath } from "../../data/publicTrips";
 import { mergeFeaturedTrips } from "../../data/featuredTrips";
 import BookingCTA from "../../components/BookingCTA";
-import { WhatsAppIcon, ArrowRightIcon } from "../../components/icons";
+import { WhatsAppIcon, ArrowRightIcon, Icon } from "../../components/icons";
 import { handleImageError, withFallbackImages } from "../../utils/imageFallback";
 import { syncProductsFromApi } from "../../api/getAll";
 import ProductCardSkeleton from "../../components/ProductCardSkeleton";
@@ -415,6 +415,8 @@ function Trek() {
                         src={image}
                         alt={imageIndex === 0 ? `${trek.name} cover` : `${trek.name} in ${trek.location} — view ${imageIndex + 1}`}
                         className="trek-gallery-image"
+                        width="400"
+                        height="260"
                         loading={index < 5 ? "eager" : "lazy"}
                         decoding="async"
                         onError={handleImageError}
@@ -457,7 +459,7 @@ function Trek() {
                         {trek.name}
                       </h2>
                       <p className="trek-location" itemProp="address">
-                        📍 {trek.destination || trek.location}
+                        <Icon name="pin" size={14} /> {trek.destination || trek.location}
                       </p>
                     </div>
 
@@ -476,7 +478,7 @@ function Trek() {
                     >
                       {trek.difficulty}
                     </span>
-                    {trek.duration && <span className="trek-chip chip-neutral">⏱ {trek.duration}</span>}
+                    {trek.duration && <span className="trek-chip chip-neutral"><Icon name="clock" size={14} /> {trek.duration}</span>}
                     {trek.category && <span className="trek-chip chip-neutral">{trek.category}</span>}
                   </div>
 
@@ -493,7 +495,7 @@ function Trek() {
 
                   {trek.nextDate && String(trek.nextDate).trim() && !isDateExpired(trek.nextDate) && (
                     <div className="trek-next-date">
-                      <span className="trek-next-label">📅 Next</span>
+                      <span className="trek-next-label"><Icon name="calendar" size={14} /> Next</span>
                       <span>
                         {trek.nextBatch?.departureCity ? `${trek.nextBatch.departureCity} · ` : ""}
                         {trek.nextDate}
@@ -538,7 +540,7 @@ function Trek() {
             margin: "16px 0",
             boxShadow: "0 4px 18px rgba(0,0,0,0.05)",
           }}>
-            <div style={{ fontSize: 52, marginBottom: 14 }}>🏔️</div>
+            <div style={{ fontSize: 52, marginBottom: 14, color: "#1b7a4d" }}><Icon name="trek" size={52} /></div>
             {isSearchActive ? (
               <>
                 <div style={{ fontWeight: 800, fontSize: "1.1rem", color: "#0f172a", marginBottom: 8 }}>
@@ -588,7 +590,7 @@ function Trek() {
                   cursor: "pointer",
                 }}
               >
-                📞 Contact Us
+                <Icon name="phone" size={15} /> Contact Us
               </a>
               <button
                 onClick={() => { setSearchQuery(""); setActiveFilter("All"); }}

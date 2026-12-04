@@ -261,3 +261,380 @@
   border-color: #198754;
   box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.15);
 }
+
+/* ==========================================================================
+   UI audit fixes (Pratik t151u) — mapped onto the site's real classes.
+   Loaded last, so these win over Bootstrap and index.css.
+   ========================================================================== */
+
+/* ── 1. HIGH: logo / company name overlapping the menu (desktop) ───────────
+   The brand had an inline min-width:0 and "*" sets max-width:100%, so the flex row squeezed the brand
+   and the nowrap company name spilled over "Events Category". */
+.site-header > .container {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+.site-header .navbar-brand.site-logo {
+  flex: 0 0 auto !important;   /* fixed space, never overlaps */
+  min-width: max-content;
+  max-width: none;
+  margin-right: 0 !important;  /* the container gap handles spacing */
+}
+.site-header .site-logo span { max-width: none; white-space: nowrap; }
+.site-header .mobile-nav-panel {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.site-header .mobile-nav-panel > .navbar-nav { margin-left: 0 !important; }
+
+/* Switch to the mobile menu at 1024px and below (Bootstrap's navbar-expand-lg switches at 992px). */
+@media (min-width: 992px) and (max-width: 1024px) {
+  .site-header.navbar-expand-lg .mobile-nav-panel {
+    display: block !important;
+    position: absolute;
+    top: calc(100% + 14px);
+    left: 12px;
+    right: 12px;
+    z-index: 30;
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(-8px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 24px;
+    background: linear-gradient(180deg, rgba(11, 85, 57, 0.98), rgba(15, 114, 75, 0.98));
+    box-shadow: 0 22px 44px rgba(0, 0, 0, 0.18);
+    backdrop-filter: blur(12px);
+  }
+  .site-header.navbar-expand-lg .mobile-nav-panel.is-open {
+    max-height: 80vh;
+    opacity: 1;
+    overflow-y: auto;
+    transform: translateY(0);
+    padding: 16px 10px 18px;
+  }
+  .site-header .mobile-nav-panel .navbar-nav {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 8px;
+  }
+  .site-header .mobile-nav-panel .nav-item { margin: 0 !important; }
+  .site-header .mobile-nav-panel .nav-link,
+  .site-header .mobile-nav-panel .dropdown-toggle {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    font-weight: 600;
+    white-space: normal;
+  }
+  .site-header .mobile-nav-panel .dropdown-menu {
+    position: static !important;
+    float: none;
+    margin-top: 8px;
+    padding: 8px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: none;
+  }
+  .site-header .mobile-nav-panel .dropdown-item {
+    padding: 10px 12px;
+    border-radius: 12px;
+    text-align: center;
+    font-size: 0.96rem;
+  }
+  .site-header .mobile-nav-toggle,
+  .site-header.navbar-expand-lg .navbar-toggler.mobile-nav-toggle { display: inline-flex; }
+  .site-header > .container { position: relative; }
+  /* top contact bar is desktop-only (d-lg-block); the mobile phone link is d-lg-none */
+  .gt-topbar.d-lg-block { display: none !important; }
+  .gt-mobile-phone.d-lg-none { display: inline-block !important; }
+}
+
+/* ── 4. MEDIUM: menu item wrapping to 3 lines ───────────────────────────── */
+@media (min-width: 1025px) {
+  .site-header .navbar-nav .nav-link,
+  .site-header .navbar-nav .dropdown-toggle { white-space: nowrap; }
+  .site-header .navbar-nav > .nav-item.mx-3 { margin-left: 0.6rem !important; margin-right: 0.6rem !important; }
+}
+@media (min-width: 1200px) {
+  .site-header .navbar-nav > .nav-item.mx-3 { margin-left: 1rem !important; margin-right: 1rem !important; }
+}
+
+/* ── 2. MEDIUM: trek card title / location cut off; rating below the title ─ */
+.trek-card .trek-card-topline {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.trek-card .trek-card-topline > div:first-child {
+  width: 100%;
+  min-width: 0;
+}
+.trek-card .trek-card-title {
+  display: block;
+  -webkit-line-clamp: unset;
+  -webkit-box-orient: initial;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+  min-height: 0;
+}
+.trek-card .trek-location {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+}
+.trek-card .trek-rating { align-self: flex-start; }
+
+/* ── 3. MEDIUM: cards washed out by the entry animation ──────────────────── */
+@keyframes gtCardReveal {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: none; }
+}
+.trek-card {
+  animation: gtCardReveal 0.35s ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .trek-card,
+  .ht-grid-wrap {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+/* Reserve the photo space so a loading image is never a collapsed / grey block. */
+.trek-card-media { aspect-ratio: 400 / 260; }
+.trek-gallery-image,
+.card-img-top.standard-img {
+  aspect-ratio: 400 / 260;
+  object-fit: cover;
+}
+
+/* ── 5. LOW: region tours grid — 4 columns on desktop, 2 at ≤1024px, 1 at ≤560px (t154u mockup) ─ */
+.tours-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.tours-grid > .tours-grid__item { min-width: 0; }
+@media (min-width: 1025px) {
+  .tours-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* ── 6. LOW: floating WhatsApp button covering content on mobile ─────────── */
+@media (max-width: 767px) {
+  footer, footer.py-5 { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important; }
+}
+.gt-wa-fab,
+.gt-wa-wrap {
+  bottom: calc(20px + var(--gt-wa-offset, 0px) + env(safe-area-inset-bottom, 0px));
+  right: 20px;
+}
+
+/* ── 7. LOW: one section-heading pattern (SectionHead component) ─────────── */
+.section-head { text-align: center; }
+.section-head__eyebrow {
+  margin: 0 0 8px;
+  color: #16a34a;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.section-head__title {
+  margin: 0 0 10px;
+  font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+  font-weight: 800;
+  color: #111827;
+  line-height: 1.2;
+}
+.section-head__subtitle {
+  max-width: 640px;
+  margin: 0 auto;
+  color: #6b7280;
+  font-size: 0.97rem;
+  line-height: 1.65;
+}
+
+/* ── 8. LOW: inline SVG icons replacing emoji ───────────────────────────── */
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  line-height: 0;
+  vertical-align: -0.15em;
+}
+.icon > svg { display: block; }
+.dropdown-item .icon { margin-right: 6px; color: #146c43; }
+.trek-location .icon { margin-top: 2px; color: #dc4c3e; }
+.trek-chip .icon,
+.trek-next-label .icon { margin-right: 3px; }
+
+/* ==========================================================================
+   Pratik t154u — reference home-page design (on top of the t151u audit fixes)
+   Palette: --green #1b7a4d, --green-dark #14543a, --green-deep #114e34,
+            --accent #27a35b, --accent-hover #166b3c, --saffron #f0982e
+   ========================================================================== */
+:root {
+  --gt-green: #1b7a4d;
+  --gt-green-dark: #14543a;
+  --gt-green-deep: #114e34;
+  --gt-accent: #27a35b;
+  --gt-accent-hover: #166b3c;
+  --gt-saffron: #f0982e;
+  --gt-font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --gt-font-head: "Space Grotesk", "Inter", system-ui, sans-serif;
+}
+body { font-family: var(--gt-font-body); }
+h1, h2, h3, .section-head__title, .trek-card-title { font-family: var(--gt-font-head); }
+
+/* Utility bar + header colours */
+.gt-topbar { background-color: var(--gt-green-deep) !important; }
+.site-header.navbar { background-color: var(--gt-green) !important; }
+
+/* "Book now" pill */
+.gt-book-now {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--gt-green-dark) !important;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+.gt-book-now:hover { background: #f0fdf4; color: var(--gt-green-deep) !important; transform: translateY(-1px); }
+.site-header .mobile-nav-panel { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
+@media (max-width: 1024px) {
+  .site-header .mobile-nav-panel { display: block; }
+  .site-header .mobile-nav-panel .gt-book-now { width: 100%; margin-top: 10px; }
+  .site-header .mobile-nav-panel:not(.is-open) .gt-book-now { display: none; }
+}
+
+/* Home trek-card grid: 4 columns, 2 at ≤1024px, 1 at ≤560px */
+.home-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+.home-cards-grid > .home-cards-grid__item { min-width: 0; }
+@media (max-width: 1024px) {
+  .home-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .home-cards-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Tours region grid: same breakpoints */
+@media (max-width: 560px) {
+  .tours-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Trek cards: softer border (mockup has no heavy black outline), clean white card */
+.trek-card {
+  border: 1px solid #e3ece7 !important;
+  border-radius: 18px;
+}
+.trek-card .trek-card-title { font-weight: 700; line-height: 1.25; }
+.trek-card .trek-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.trek-card .trek-card-meta .trek-rating { padding: 4px 9px; font-size: 0.8rem; }
+.trek-card .trek-primary-btn {
+  background: var(--gt-accent) !important;
+  border-color: var(--gt-accent) !important;
+  color: #fff !important;
+}
+.trek-card .trek-primary-btn:hover {
+  background: var(--gt-accent-hover) !important;
+  border-color: var(--gt-accent-hover) !important;
+}
+.trek-discount-badge { background: var(--gt-saffron) !important; color: #1f2937 !important; }
+
+/* Section heads: headings in Space Grotesk, eyebrow in accent green */
+.section-head__eyebrow { color: var(--gt-accent); }
+
+/* Header fit at desktop (1280): the menu list + "Book now" must stay inside the space right of the logo.
+   The list is allowed to shrink to its content and the gaps between items are tightened; links stay nowrap. */
+@media (min-width: 1025px) {
+  .site-header .mobile-nav-panel {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    min-width: 0;
+  }
+  .site-header .mobile-nav-panel > .navbar-nav {
+    flex: 0 1 auto;
+    min-width: 0;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+  .site-header .navbar-nav > .nav-item.mx-3 {
+    margin-left: 0.35rem !important;
+    margin-right: 0.35rem !important;
+  }
+  .site-header .navbar-nav .nav-link { padding-left: 0.35rem; padding-right: 0.35rem; font-size: 0.95rem; }
+  .gt-book-now { min-height: 40px; padding: 0 18px; }
+}
+@media (min-width: 1200px) {
+  .site-header .navbar-nav > .nav-item.mx-3 {
+    margin-left: 0.5rem !important;
+    margin-right: 0.5rem !important;
+  }
+}
+
+/* Mobile header: keep logo, phone and hamburger on ONE row (the panel was made a flex row for desktop,
+   which pushed the hamburger onto a second line on phones). */
+.site-header > .container.site-header__row { flex-wrap: nowrap; }
+@media (max-width: 1024px) {
+  .site-header > .container.site-header__row { gap: 12px; }
+  .site-header .site-header__row > .mobile-nav-panel {
+    position: absolute;
+    flex: none;
+  }
+  .site-header .site-header__row > .navbar-brand.site-logo { min-width: 0; }
+  .site-header .site-logo span { font-size: clamp(1rem, 4.6vw, 1.4rem) !important; }
+  .site-header .mobile-nav-toggle { flex: 0 0 auto; width: 44px; height: 44px; }
+}
+
+/* 1025–1199px: tighten the desktop menu a little more so it clears the logo + name. */
+@media (min-width: 1025px) and (max-width: 1199.98px) {
+  .site-header > .container.site-header__row { gap: 20px; }
+  .site-header .navbar-nav > .nav-item.mx-3 { margin-left: 0.1rem !important; margin-right: 0.1rem !important; }
+  .site-header .navbar-nav .nav-link { padding-left: 0.25rem; padding-right: 0.25rem; font-size: 0.9rem; }
+  .site-header .site-logo span { font-size: 1.2rem !important; }
+  .site-header .site-logo img { height: 44px !important; margin-right: 6px !important; }
+  .gt-book-now { padding: 0 14px; font-size: 0.92rem; }
+}
+
+/* Pratik t156u: keep the release HomeHero design as-is. The new Inter / Space Grotesk body + heading fonts
+   (t154u) must not change the hero's typography, so the hero keeps the site's previous font (Outfit). */
+.gh-hero, .gh-hero h1, .gh-hero h2, .gh-hero h3 {
+  font-family: "Outfit", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Keep the hero slide dots clear of the floating WhatsApp button at 1280px (the mock-up was shot at 1440, where they already had room). */
+@media (min-width: 641px) {
+  .gh-hero__dots { right: max(88px, calc((100vw - 1140px) / 2)); }
+}

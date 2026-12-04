@@ -96,6 +96,10 @@ function mapPublicProductRow(row) {
     sortOrder: row.sort_order,
     rating: row.rating ?? rawItem.rating ?? "",
     reviews: row.review_count ?? rawItem.reviews ?? "",
+    availabilityMode: row.availability_mode ?? rawItem.availabilityMode ?? "specific_dates",
+    availableFrom: row.available_from ?? rawItem.availableFrom ?? "",
+    availableUntil: row.available_until ?? rawItem.availableUntil ?? "",
+    dailyCapacity: row.daily_capacity ?? rawItem.dailyCapacity ?? "",
   };
 }
 

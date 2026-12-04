@@ -1,0 +1,109 @@
+/* Home hero — redesigned for Pratik t144u. Scoped under .gh-hero; one accent variable. */
+.gh-hero {
+  --gh-accent: #4ade80;
+  --gh-dark: #052e22;
+  position: relative; overflow: hidden; color: #fff; isolation: isolate;
+  min-height: clamp(540px, 86vh, 780px);
+  display: flex; align-items: center;
+  background: var(--gh-dark);
+}
+.gh-hero--plain { min-height: clamp(460px, 68vh, 640px); }
+
+.gh-hero__bgs, .gh-hero__bg, .gh-hero__shade, .gh-hero__contours { position: absolute; inset: 0; }
+.gh-hero__bg {
+  background-size: cover; background-position: center; opacity: 0; transform: scale(1.04);
+  transition: opacity 1.1s ease; will-change: opacity, transform;
+}
+.gh-hero__bg picture, .gh-hero__bg img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.gh-hero__bg img { object-fit: cover; }
+.gh-hero__bg.is-on { opacity: 1; animation: ghFade 1s ease both, ghZoom 24s ease-out forwards; }
+@keyframes ghFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ghZoom { from { transform: scale(1.04); } to { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .gh-hero__bg.is-on { animation: none; } .gh-hero__bg { transition: none; } }
+
+/* Left-weighted shade keeps the text readable on any photo, and lets the photo breathe on the right. */
+.gh-hero__shade {
+  background:
+    linear-gradient(90deg, rgba(3,28,20,.88) 0%, rgba(3,28,20,.62) 42%, rgba(3,28,20,.18) 78%, rgba(3,28,20,.05) 100%),
+    linear-gradient(0deg, rgba(3,28,20,.7) 0%, rgba(3,28,20,0) 38%);
+}
+/* No photo anywhere: soft green glow + contour lines instead of a flat block. */
+.gh-hero__contours {
+  background:
+    radial-gradient(ellipse 60% 70% at 78% 35%, rgba(74,222,128,.22), transparent 70%),
+    radial-gradient(ellipse 50% 60% at 10% 100%, rgba(16,185,129,.28), transparent 70%),
+    repeating-radial-gradient(circle at 80% 30%, rgba(255,255,255,.05) 0 2px, transparent 2px 38px),
+    linear-gradient(135deg, #052e22, #065f46 70%, #047857);
+}
+
+.gh-hero__inner {
+  position: relative; z-index: 2; display: flex; flex-direction: column; gap: 34px;
+  padding-top: 72px; padding-bottom: 96px;
+}
+.gh-hero__copy { max-width: 700px; animation: ghIn .7s ease both; }
+@keyframes ghIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+.gh-hero__kicker {
+  display: inline-block; margin-bottom: 18px; padding: 7px 16px; border-radius: 999px;
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28); backdrop-filter: blur(8px);
+  font-size: .74rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+}
+.gh-hero__title {
+  margin: 0 0 18px; font-weight: 800; letter-spacing: -.025em; line-height: 1.08;
+  font-size: clamp(2.3rem, 6vw, 4.2rem); text-wrap: balance;
+  text-shadow: 0 2px 24px rgba(0,0,0,.35);
+}
+.gh-hero__accent { color: var(--gh-accent); }
+.gh-hero__sub {
+  margin: 0 0 30px; max-width: 560px; font-size: clamp(1rem, 2vw, 1.2rem); line-height: 1.65; color: rgba(255,255,255,.9);
+}
+.gh-hero__ctas { display: flex; flex-wrap: wrap; gap: 14px; }
+
+.gh-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px;
+  padding: 0 30px; border-radius: 14px; font-weight: 700; font-size: 1rem; text-decoration: none;
+  transition: transform .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease;
+}
+.gh-btn:focus-visible, .gh-chip__text:focus-visible, .gh-hero__dots button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.gh-btn--solid { background: var(--gh-accent); color: #04271c; box-shadow: 0 10px 30px rgba(74,222,128,.35); }
+.gh-btn--solid:hover { transform: translateY(-2px); box-shadow: 0 16px 38px rgba(74,222,128,.45); color: #04271c; }
+.gh-btn--glass { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.4); backdrop-filter: blur(10px); }
+.gh-btn--glass:hover { background: #fff; color: #065f46; transform: translateY(-2px); }
+
+.gh-hero__trust { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.gh-chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px;
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.24); backdrop-filter: blur(10px);
+  font-size: .88rem; font-weight: 600;
+}
+.gh-chip__text { color: #fff; text-decoration: none; }
+a.gh-chip__text:hover { text-decoration: underline; color: #fff; }
+.gh-chip--wa { background: rgba(37,211,102,.22); border-color: rgba(37,211,102,.55); }
+
+.gh-hero__dots { position: absolute; z-index: 3; right: max(24px, calc((100vw - 1140px) / 2)); bottom: 28px; display: flex; gap: 0; }
+/* 24px tap target, small visible dot (the global mobile rule gives every button min-height 44px, so override it here) */
+.gh-hero__dots button {
+  position: relative; width: 24px; min-width: 0; height: 24px; min-height: 0; padding: 0; border: 0; background: none; cursor: pointer;
+}
+.gh-hero__dots button::before {
+  content: ""; position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; border-radius: 999px;
+  transform: translate(-50%, -50%); background: rgba(255,255,255,.5); transition: width .25s ease, background .25s ease;
+}
+.gh-hero__dots button.is-on::before { width: 28px; background: var(--gh-accent); }
+
+@media (max-width: 640px) {
+  .gh-hero { min-height: 600px; align-items: flex-end; }
+  .gh-hero--plain { min-height: 520px; }
+  .gh-hero__inner { padding-top: 56px; padding-bottom: 84px; gap: 26px; }
+  .gh-hero__shade { background: linear-gradient(0deg, rgba(3,28,20,.92) 0%, rgba(3,28,20,.7) 48%, rgba(3,28,20,.25) 100%); }
+  .gh-btn { flex: 1 1 100%; }
+  .gh-chip { font-size: .8rem; padding: 8px 13px; }
+  .gh-hero__dots { left: 24px; right: auto; bottom: 30px; }
+}
+
+/* Admin live preview (HeroEditor) forces the mobile layout inside a 390px frame on a wide screen. */
+.gh-hero--force-mobile { min-height: 600px; align-items: flex-end; }
+.gh-hero--force-mobile .gh-hero__inner { padding-top: 56px; padding-bottom: 84px; gap: 26px; }
+.gh-hero--force-mobile .gh-btn { flex: 1 1 100%; }
+.gh-hero--force-mobile .gh-chip { font-size: .8rem; padding: 8px 13px; }
+.gh-hero--force-mobile .gh-hero__dots { left: 24px; right: auto; bottom: 30px; }

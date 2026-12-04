@@ -1,0 +1,34 @@
+.stay-picker { background: #fff; border: 1px solid #e5e7eb; border-radius: 18px; padding: 24px 28px; margin-bottom: 24px; }
+.stay-picker__head h2 { font-weight: 800; color: #1f2937; font-size: 1.08rem; margin: 0 0 4px; }
+.stay-picker__head p { color: #6b7280; font-size: .86rem; margin: 0 0 16px; }
+.stay-picker__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.stay-card {
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; background: #fff; cursor: pointer;
+  border: 1.5px solid #e5e7eb; transition: border-color .18s, box-shadow .18s, transform .18s;
+}
+.stay-card:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(6,78,59,.12); }
+.stay-card:focus-visible { outline: 3px solid #059669; outline-offset: 2px; }
+.stay-card.is-selected { border-color: #059669; box-shadow: 0 0 0 3px rgba(5,150,105,.18); background: #f6fffa; }
+.stay-card__photo { position: relative; aspect-ratio: 16 / 10; background: #d1fae5; overflow: hidden; }
+.stay-card__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.stay-card__photo--empty { display: flex; align-items: center; justify-content: center; font-size: 2.6rem; background: linear-gradient(135deg, #d1fae5, #a7f3d0); }
+.stay-card__dots { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; }
+/* 24px tap target with a small visible dot (the global mobile rule gives every button min-height 44px) */
+.stay-card__dots button { position: relative; width: 24px; min-width: 0; height: 24px; min-height: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.stay-card__dots button::before { content: ""; position: absolute; top: 50%; left: 50%; width: 8px; height: 8px; border-radius: 99px; transform: translate(-50%, -50%); background: rgba(255,255,255,.65); transition: width .2s; }
+.stay-card__dots button.is-on::before { width: 20px; background: #fff; }
+.stay-card__body { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 16px; flex: 1; }
+.stay-card__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.stay-card__top h3 { margin: 0; font-size: 1rem; font-weight: 800; color: #064e3b; }
+.stay-card__cap { white-space: nowrap; background: #ecfdf5; color: #047857; border-radius: 99px; padding: 3px 10px; font-size: .74rem; font-weight: 700; }
+.stay-card__desc { margin: 0; color: #4b5563; font-size: .85rem; line-height: 1.55; flex: 1; }
+.stay-card__foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+.stay-card__price strong { font-size: 1.25rem; font-weight: 900; color: #059669; }
+.stay-card__price small { color: #6b7280; margin-left: 3px; }
+.stay-card__price del { color: #9ca3af; font-size: .8rem; margin-left: 8px; }
+.stay-card__pick { border: 1.5px solid #059669; color: #059669; border-radius: 10px; padding: 6px 14px; font-size: .82rem; font-weight: 700; }
+.stay-card.is-selected .stay-card__pick { background: #059669; color: #fff; }
+@media (max-width: 640px) { .stay-picker { padding: 18px 16px; } .stay-picker__grid { grid-template-columns: 1fr; } }
+
+.stay-card__amenities { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.stay-card__amenities li { background: #f3f4f6; color: #374151; border-radius: 99px; padding: 3px 10px; font-size: .74rem; font-weight: 600; }

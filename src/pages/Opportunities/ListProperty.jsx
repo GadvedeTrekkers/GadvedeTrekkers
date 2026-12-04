@@ -256,7 +256,7 @@ export default function ListProperty() {
                   <div className="d-flex gap-2 mt-3 flex-wrap">
                     {form.images.map((img, i) => (
                       <div key={i} style={{ position: "relative" }}>
-                        <img src={img} alt="" style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8, border: "2px solid #e2e8f0" }} />
+                        <img src={img} alt={`Uploaded photo ${i + 1}`} style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 8, border: "2px solid #e2e8f0" }} />
                         <button
                           type="button"
                           onClick={() => setForm((f) => ({ ...f, images: f.images.filter((_, j) => j !== i) }))}

@@ -3,6 +3,7 @@ import logo from "../assets/gadvedelogo-256.png";
 import { CONTACT, telHref, whatsappHref } from "../config/contact";
 import { DESTINATION_HUBS } from "../../shared/destinationHubs.js";
 import { useSiteData } from "../config/siteContent";
+import { Icon } from "./icons";
 import { isFilled } from "../../shared/siteContent.js";
 
 /* Footer copy, contact details and which policy pages are linked all come from the admin (t129u):
@@ -101,9 +102,9 @@ function Footer() {
             </p>
             <p style={{ fontSize: "14px", lineHeight: "1.8" }} className="mb-0">
               {CONTACT.phones.map((phone) => (
-                <a key={phone} href={telHref(phone)} className="footer-link d-block">📞 {phone}</a>
+                <a key={phone} href={telHref(phone)} className="footer-link d-block"><Icon name="phone" size={14} style={{ marginRight: 6 }} />{phone}</a>
               ))}
-              {CONTACT.email && <a href={`mailto:${CONTACT.email}`} className="footer-link d-block">✉️ {CONTACT.email}</a>}
+              {CONTACT.email && <a href={`mailto:${CONTACT.email}`} className="footer-link d-block"><Icon name="mail" size={14} style={{ marginRight: 6 }} />{CONTACT.email}</a>}
             </p>
             {socials.length > 0 && <h5 className="fw-bold mb-2 mt-3">Follow Us</h5>}
             <div className="d-flex gap-2 flex-wrap">

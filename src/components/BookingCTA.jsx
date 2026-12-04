@@ -29,6 +29,7 @@ export default function BookingCTA({
   style = {},
   block = false,
   children,
+  onClick,
 }) {
   if (!trek) return null;
 
@@ -47,6 +48,7 @@ export default function BookingCTA({
       className={className}
       style={resolvedStyle}
       aria-label={`Book ${trek.name} on WhatsApp`}
+      onClick={onClick}
     >
       {children ?? text}
     </a>
