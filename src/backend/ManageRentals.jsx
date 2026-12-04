@@ -1,4 +1,5 @@
 import ManagePage from "./ManagePage";
+import { safeSetSessionJson } from "../utils/safeStorage";
 
 const RENTAL_PREVIEW_KEY = "gt_rental_preview";
 
@@ -62,7 +63,7 @@ export default function ManageRentals() {
           images: [form.image || "/images/rentals/tent.jpg"],
         };
 
-        sessionStorage.setItem(RENTAL_PREVIEW_KEY, JSON.stringify(previewItem));
+        safeSetSessionJson(RENTAL_PREVIEW_KEY, previewItem);
         window.open("/rentals/preview", "_blank", "noopener,noreferrer");
       }}
     />

@@ -1,5 +1,6 @@
 import ManagePage from "./ManagePage";
 import { CATALOG_HUBS, hubBySlug } from "../data/catalogHubs";
+import { safeSetSessionJson } from "../utils/safeStorage";
 import {
   CAMPING_CARRY_OPTIONS,
   CAMPING_EXCLUDED_OPTIONS,
@@ -181,7 +182,7 @@ export default function ManageCamping() {
           image: getPrimaryCampingImage(currentForm),
         };
 
-        sessionStorage.setItem(CAMPING_PREVIEW_KEY, JSON.stringify(previewCamp));
+        safeSetSessionJson(CAMPING_PREVIEW_KEY, previewCamp);
         window.open("/camping/preview", "_blank", "noopener,noreferrer");
       }}
     />

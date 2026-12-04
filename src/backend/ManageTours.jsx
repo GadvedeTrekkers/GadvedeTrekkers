@@ -9,6 +9,7 @@ import {
 } from "../data/manaliTourDetails";
 import { replaceTourDates } from "../data/tourDatesStorage";
 import { CATALOG_HUBS, hubBySlug } from "../data/catalogHubs";
+import { safeSetSessionJson } from "../utils/safeStorage";
 
 const TOUR_REGION_HUB = {
   himachal: "himachal",
@@ -228,7 +229,7 @@ function handleTourPersist(item) {
 
 function handlePreview(form) {
   const prepared = prepareTourForm(form);
-  sessionStorage.setItem("gt_tour_preview", JSON.stringify(prepared));
+  safeSetSessionJson("gt_tour_preview", prepared);
   window.open(`/tours/${prepared.slug}?preview=1`, "_blank");
 }
 

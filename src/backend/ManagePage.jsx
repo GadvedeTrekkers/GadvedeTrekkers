@@ -6,8 +6,11 @@ import { apiRequest } from "../api/backendClient";
 import { formatTimeFromInput, toTimeInputValue } from "../utils/pickupTime";
 import InfoTooltip from "../components/InfoTooltip";
 import { useToast } from "../components/Toast";
-import { validateAdminForm } from "./adminFormValidation";
+import { validateAdminForm, firstInvalidFieldKey, batchIndexFromMessage } from "./adminFormValidation";
+import { mapAdminApiError, summariseFieldErrors } from "./adminErrorMessages";
 import { isSavedSelectValueMissing, nativeInvalidToastMessage, numberInputStep } from "./adminNativeConstraints";
+import { compressImageToJpeg } from "../utils/compressImage";
+import { friendlyStorageErrorMessage, isQuotaExceededError, QUOTA_CACHE_WARNING_TOAST } from "../utils/safeStorage";
 
 const CITY_STOPS = {
   Mumbai: ["Dadar", "Thane", "Borivali", "Ghatkopar", "Andheri", "Bandra", "CST / CSMT", "Kurla", "Mulund", "Vashi", "Panvel", "Kalyan"],
@@ -28,6 +31,37 @@ function parseJsonValue(value, fallback) {
   } catch {
     return fallback;
   }
+}
+
+function FieldErrorList({ id, messages }) {
+  if (!messages?.length) return null;
+  return (
+    <div id={id} className="invalid-feedback d-block" role="alert">
+      {messages.map((message) => (
+        <div key={message}>{message}</div>
+      ))}
+    </div>
+  );
+}
+
+function focusFirstInvalidField(formEl, fields, errors) {
+  const key = firstInvalidFieldKey(fields, errors);
+  if (!key || !formEl) return;
+  const root = formEl.querySelector(`[data-field-key="${key}"]`) || formEl;
+  const invalid = root.querySelector("[aria-invalid='true']") || root.querySelector("input, select, textarea");
+  root.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (invalid && typeof invalid.focus === "function") {
+    invalid.focus();
+  }
+}
+
+function inputInvalidProps(fieldKey, fieldErrors) {
+  const invalid = Boolean(fieldErrors?.[fieldKey]?.length);
+  return {
+    className: invalid ? " is-invalid" : "",
+    "aria-invalid": invalid || undefined,
+    "aria-describedby": invalid ? `${fieldKey}-error` : undefined,
+  };
 }
 
 function buildPickupOptions(city, savedLocations = []) {
@@ -216,17 +250,25 @@ function TrekDatesField({ value, onChange, errorMessages = [] }) {
       {rows.length === 0 ? (
         <div className="text-muted small">No dates added yet.</div>
       ) : (
-        rows.map((row, index) => (
-          <div key={row.id} className="border rounded-3 p-3 mb-3 bg-light">
+        rows.map((row, index) => {
+          const rowMessages = errorMessages.filter((message) => batchIndexFromMessage(message) === index);
+          const invalid = (test) => rowMessages.some((message) => test.test(message));
+          const startInvalid = invalid(/start date|date is required/i);
+          const endInvalid = invalid(/end date/i);
+          const priceInvalid = invalid(/batch price/i);
+          const waInvalid = invalid(/WhatsApp/i);
+          const cls = (on) => `form-control form-control-sm${on ? " is-invalid" : ""}`;
+          return (
+          <div key={row.id} className={`border rounded-3 p-3 mb-3 ${rowMessages.length ? "bg-danger-subtle border-danger" : "bg-light"}`}>
             <div className="fw-semibold small mb-2">Batch {index + 1}</div>
             <div className="row g-2 align-items-end">
               <div className="col-md-3">
                 <label className="form-label small fw-semibold mb-1">Start date</label>
-                <input type="date" className="form-control form-control-sm" value={row.date || ""} onChange={(e) => updateRow(row.id, "date", e.target.value)} />
+                <input type="date" className={cls(startInvalid)} aria-invalid={startInvalid || undefined} value={row.date || ""} onChange={(e) => updateRow(row.id, "date", e.target.value)} />
               </div>
               <div className="col-md-3">
                 <label className="form-label small fw-semibold mb-1">End date</label>
-                <input type="date" className="form-control form-control-sm" value={row.endDate || ""} onChange={(e) => updateRow(row.id, "endDate", e.target.value)} />
+                <input type="date" className={cls(endInvalid)} aria-invalid={endInvalid || undefined} value={row.endDate || ""} onChange={(e) => updateRow(row.id, "endDate", e.target.value)} />
               </div>
               <div className="col-md-3">
                 <label className="form-label small fw-semibold mb-1">Departure city</label>
@@ -234,22 +276,23 @@ function TrekDatesField({ value, onChange, errorMessages = [] }) {
               </div>
               <div className="col-md-3">
                 <label className="form-label small fw-semibold mb-1">Batch price (₹)</label>
-                <input type="number" step="any" className="form-control form-control-sm" placeholder="Optional" value={row.price || ""} onChange={(e) => updateRow(row.id, "price", e.target.value)} />
+                <input type="number" step="any" className={cls(priceInvalid)} aria-invalid={priceInvalid || undefined} placeholder="Optional" value={row.price || ""} onChange={(e) => updateRow(row.id, "price", e.target.value)} />
               </div>
               <div className="col-md-3">
                 <label className="form-label small fw-semibold mb-1">Label</label>
                 <input type="text" className="form-control form-control-sm" placeholder="Weekend batch" value={row.label || ""} onChange={(e) => updateRow(row.id, "label", e.target.value)} />
               </div>
               <div className="col-md-8">
-                <label className="form-label small fw-semibold mb-1">WhatsApp Group Link</label>
-                <input type="url" className="form-control form-control-sm" placeholder="https://chat.whatsapp.com/..." value={row.whatsappGroupLink || ""} onChange={(e) => updateRow(row.id, "whatsappGroupLink", e.target.value)} />
+                <label className="form-label small fw-semibold mb-1">WhatsApp Group Link (optional)</label>
+                <input type="text" inputMode="url" autoComplete="off" className={cls(waInvalid)} aria-invalid={waInvalid || undefined} placeholder="https://chat.whatsapp.com/..." value={row.whatsappGroupLink || ""} onChange={(e) => updateRow(row.id, "whatsappGroupLink", e.target.value)} />
               </div>
               <div className="col-md-1">
                 <button type="button" className="btn btn-outline-danger btn-sm w-100" onClick={() => removeRow(row.id)}>x</button>
               </div>
             </div>
           </div>
-        ))
+          );
+        })
       )}
     </div>
   );
@@ -338,29 +381,50 @@ function DiscountCodesField({ value, onChange, enabled, onToggle, options = [] }
   );
 }
 
-function ImageGalleryField({ value, onChange }) {
+function ImageGalleryField({ value, onChange, errorMessages = [] }) {
   const images = parseJsonValue(value, []);
+  const [uploadError, setUploadError] = useState("");
+  const [compressing, setCompressing] = useState(false);
 
   const updateImages = (next) => onChange(JSON.stringify(next));
 
-  const handleFiles = (event) => {
+  const handleFiles = async (event) => {
     const files = Array.from(event.target.files || []);
+    event.target.value = "";
     if (!files.length) return;
 
-    Promise.all(
-      files.map(
-        (file) =>
-          new Promise((resolve) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.readAsDataURL(file);
+    setUploadError("");
+    setCompressing(true);
+    try {
+      const results = await Promise.allSettled(files.map((file) => compressImageToJpeg(file)));
+      const next = [];
+      const failures = [];
+      results.forEach((result, index) => {
+        if (result.status === "fulfilled" && result.value?.dataUrl) {
+          next.push(result.value.dataUrl);
+        } else {
+          failures.push(files[index]?.name || "image");
+        }
+      });
+      if (next.length) updateImages([...images, ...next]);
+      if (failures.length) {
+        const reasons = results
+          .map((result, index) => {
+            if (result.status === "fulfilled") return null;
+            const name = files[index]?.name || "image";
+            const reason = result.reason?.message || "Upload a JPG, PNG or WebP under 10 MB.";
+            return `${name}: ${reason}`;
           })
-      )
-    ).then((result) => {
-      updateImages([...images, ...result.filter(Boolean)]);
-    });
-
-    event.target.value = "";
+          .filter(Boolean);
+        setUploadError(
+          reasons.length
+            ? `Could not add ${reasons.length === files.length ? "these images" : "some images"}. ${reasons.join(" ")}`
+            : "Could not add those images. Upload a JPG, PNG or WebP under 10 MB."
+        );
+      }
+    } finally {
+      setCompressing(false);
+    }
   };
 
   const removeImage = (index) => {
@@ -372,7 +436,10 @@ function ImageGalleryField({ value, onChange }) {
       <div className="small text-muted mb-2">
         Upload at least 3 images from your system. The banner preview uses cover crop so you can check how the trek hero will look.
       </div>
-      <input type="file" accept="image/*" multiple className="form-control form-control-sm mb-3" onChange={handleFiles} />
+      {compressing && <div className="small text-muted mb-2">Compressing images…</div>}
+      {uploadError && <div className="small text-danger mb-2" role="alert">{uploadError}</div>}
+      <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple className={`form-control form-control-sm mb-3${errorMessages.length ? " is-invalid" : ""}`} aria-invalid={errorMessages.length ? true : undefined} onChange={handleFiles} disabled={compressing} />
+      <FieldErrorList messages={errorMessages} />
       <div className="row g-3">
         {images.map((image, index) => (
           <div className="col-md-4" key={`${index}_${String(image).slice(0, 24)}`}>
@@ -818,6 +885,7 @@ function ManagePage({
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
   const [reimporting, setReimporting] = useState(false);
+  const [saving, setSaving] = useState(false);
   const formRef = useRef(null);
   const [aiModal, setAiModal] = useState({ open: false, label: "", prompt: "" });
   const [copied, setCopied] = useState(false);
@@ -876,6 +944,16 @@ function ManagePage({
     setShowForm(false);
   };
 
+  const updateField = (key, value) => {
+    setForm((previous) => ({ ...previous, [key]: value }));
+    setFieldErrors((previous) => {
+      if (!previous[key]) return previous;
+      const next = { ...previous };
+      delete next[key];
+      return next;
+    });
+  };
+
   const handleNativeInvalid = (e) => {
     // The browser blocks submit before onSubmit runs when an input fails native
     // checks (required, step, type="url"). Tell the admin which field it is.
@@ -884,20 +962,23 @@ function ManagePage({
     toast?.error(nativeInvalidToastMessage(label, el?.validationMessage));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving) return;
     try {
-      const validationErrors = validateAdminForm(fields, form);
+      const validationErrors = validateAdminForm(fields, form, { allowPastDates: Boolean(editId) });
       if (Object.keys(validationErrors).length > 0) {
         setFieldErrors(validationErrors);
-        toast?.error("Please fix the highlighted form issues before saving.");
+        toast?.error(summariseFieldErrors(validationErrors, fields));
+        setTimeout(() => focusFirstInvalidField(formRef.current, fields, validationErrors), 0);
         return;
       }
 
       const preparedForm = transformForm ? transformForm(form, { editId }) : form;
-      let savedItem;
+      setSaving(true);
+      let result;
       if (editId) {
-        savedItem = update(editId, preparedForm);
+        result = await update(editId, preparedForm, { notify: false });
         logActivity({
           action: `${title.toUpperCase().replace(/\s+/g, "_")}_UPDATED`,
           actionLabel: `Updated ${title}: ${preparedForm.name || preparedForm.title || editId}`,
@@ -906,7 +987,7 @@ function ManagePage({
           severity: "info",
         });
       } else {
-        savedItem = add(preparedForm);
+        result = await add(preparedForm, { notify: false });
         logActivity({
           action: `${title.toUpperCase().replace(/\s+/g, "_")}_ADDED`,
           actionLabel: `Added new ${title}: ${preparedForm.name || preparedForm.title || "-"}`,
@@ -915,11 +996,27 @@ function ManagePage({
           severity: "info",
         });
       }
+      const savedItem = result?.item ?? result;
       afterSubmit?.(savedItem, { editId });
-      toast?.success(editId ? `${title} updated successfully.` : `${title} saved successfully.`);
+      if (result?.cacheWrite && result.cacheWrite.ok === false && result.cacheWrite.quotaExceeded) {
+        toast?.warning(QUOTA_CACHE_WARNING_TOAST);
+      } else {
+        toast?.success(editId ? `${title} updated successfully.` : `${title} saved successfully.`);
+      }
       handleCancel();
     } catch (error) {
-      toast?.error(error?.message || "Could not save this listing.");
+      if (isQuotaExceededError(error)) {
+        toast?.error(friendlyStorageErrorMessage(error));
+      } else {
+        const mapped = mapAdminApiError(error, fields);
+        if (Object.keys(mapped.fieldErrors || {}).length) {
+          setFieldErrors((previous) => ({ ...previous, ...mapped.fieldErrors }));
+          setTimeout(() => focusFirstInvalidField(formRef.current, fields, mapped.fieldErrors), 0);
+        }
+        toast?.error(mapped.message);
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -962,10 +1059,10 @@ function ManagePage({
       {showForm && (
         <div className="adm-form-card" ref={formRef}>
           <h5 className="mb-4 fw-bold">{editId ? `Edit ${title}` : `Add New ${title}`}</h5>
-          <form onSubmit={handleSubmit} onInvalidCapture={handleNativeInvalid}>
+          <form noValidate onSubmit={handleSubmit} onInvalidCapture={handleNativeInvalid}>
             <div className="row g-3">
               {fields.map((f) => (
-                <div className={`col-md-${f.col || 6}`} key={f.key}>
+                <div className={`col-md-${f.col || 6}`} key={f.key} data-field-key={f.key}>
                   <div className="d-flex align-items-center gap-2 mb-1">
                     <label className="form-label small fw-semibold mb-0">
                       {f.label}
@@ -985,7 +1082,7 @@ function ManagePage({
                   </div>
 
                   {f.type === "select" ? (
-                    <select className={`form-select form-select-sm ${fieldErrors[f.key] ? "is-invalid" : ""}`} value={form[f.key] ?? ""} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} required={f.required}>
+                    <select className={`form-select form-select-sm${inputInvalidProps(f.key, fieldErrors).className}`} aria-invalid={inputInvalidProps(f.key, fieldErrors)["aria-invalid"]} aria-describedby={inputInvalidProps(f.key, fieldErrors)["aria-describedby"]} value={form[f.key] ?? ""} onChange={(e) => updateField(f.key, e.target.value)} aria-required={f.required || undefined}>
                       <option value="">- Select {f.label} -</option>
                       {isSavedSelectValueMissing(f.options, form[f.key]) && (
                         <option value={form[f.key]}>{form[f.key]} (current value)</option>
@@ -999,32 +1096,30 @@ function ManagePage({
                       })}
                     </select>
                   ) : f.type === "textarea" ? (
-                    <textarea className={`form-control form-control-sm ${fieldErrors[f.key] ? "is-invalid" : ""}`} rows={3} value={form[f.key] ?? ""} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} placeholder={f.placeholder || ""} required={f.required} />
+                    <textarea className={`form-control form-control-sm${inputInvalidProps(f.key, fieldErrors).className}`} aria-invalid={inputInvalidProps(f.key, fieldErrors)["aria-invalid"]} aria-describedby={inputInvalidProps(f.key, fieldErrors)["aria-describedby"]} rows={3} value={form[f.key] ?? ""} onChange={(e) => updateField(f.key, e.target.value)} placeholder={f.placeholder || ""} aria-required={f.required || undefined} />
                   ) : f.type === "pickups" ? (
-                    <PickupPointsField value={form[f.key] ?? "{}"} onChange={(val) => setForm({ ...form, [f.key]: val })} cities={f.cities || []} errorMessages={fieldErrors[f.key] || []} />
+                    <PickupPointsField value={form[f.key] ?? "{}"} onChange={(val) => updateField(f.key, val)} cities={f.cities || []} errorMessages={fieldErrors[f.key] || []} />
                   ) : f.type === "trekDates" ? (
-                    <TrekDatesField value={form[f.key] ?? "[]"} onChange={(val) => setForm({ ...form, [f.key]: val })} errorMessages={fieldErrors[f.key] || []} />
+                    <TrekDatesField value={form[f.key] ?? "[]"} onChange={(val) => updateField(f.key, val)} errorMessages={fieldErrors[f.key] || []} />
                   ) : f.type === "departurePlans" ? (
-                    <EnhancedDeparturePlansField value={form[f.key] ?? "{}"} onChange={(val) => setForm({ ...form, [f.key]: val })} cityOptions={f.cityOptions || []} errorMessages={fieldErrors[f.key] || []} />
+                    <EnhancedDeparturePlansField value={form[f.key] ?? "{}"} onChange={(val) => updateField(f.key, val)} cityOptions={f.cityOptions || []} errorMessages={fieldErrors[f.key] || []} />
                   ) : f.type === "checklistTextarea" ? (
-                    <ChecklistTextareaField value={form[f.key] ?? ""} onChange={(val) => setForm({ ...form, [f.key]: val })} options={f.options || []} manualPlaceholder={f.placeholder || ""} />
+                    <ChecklistTextareaField value={form[f.key] ?? ""} onChange={(val) => updateField(f.key, val)} options={f.options || []} manualPlaceholder={f.placeholder || ""} />
                   ) : f.type === "discountCodes" ? (
                     <DiscountCodesField
                       value={form[f.key] ?? ""}
-                      onChange={(val) => setForm({ ...form, [f.key]: val })}
+                      onChange={(val) => updateField(f.key, val)}
                       enabled={!!form[f.toggleKey]}
-                      onToggle={(checked) => setForm({ ...form, [f.toggleKey]: checked })}
+                      onToggle={(checked) => updateField(f.toggleKey, checked)}
                       options={f.options || []}
                     />
                   ) : f.type === "imageGallery" ? (
-                    <ImageGalleryField value={form[f.key] ?? "[]"} onChange={(val) => setForm({ ...form, [f.key]: val })} />
+                    <ImageGalleryField value={form[f.key] ?? "[]"} onChange={(val) => updateField(f.key, val)} errorMessages={fieldErrors[f.key] || []} />
                   ) : (
-                    <input type={f.type || "text"} step={numberInputStep(f.type, f.step)} className={`form-control form-control-sm ${fieldErrors[f.key] ? "is-invalid" : ""}`} value={form[f.key] ?? ""} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} placeholder={f.placeholder || ""} required={f.required} />
+                    <input type={f.type === "url" ? "text" : (f.type || "text")} inputMode={f.type === "url" || /Url$|URL$|Link$/.test(f.key || "") ? "url" : undefined} step={numberInputStep(f.type, f.step)} className={`form-control form-control-sm${inputInvalidProps(f.key, fieldErrors).className}`} aria-invalid={inputInvalidProps(f.key, fieldErrors)["aria-invalid"]} aria-describedby={inputInvalidProps(f.key, fieldErrors)["aria-describedby"]} value={form[f.key] ?? ""} onChange={(e) => updateField(f.key, e.target.value)} placeholder={f.placeholder || ""} aria-required={f.required || undefined} />
                   )}
-                  {fieldErrors[f.key] && f.type !== "pickups" && f.type !== "departurePlans" && (
-                    <div className="invalid-feedback d-block">
-                      {fieldErrors[f.key][0]}
-                    </div>
+                  {f.type !== "pickups" && f.type !== "departurePlans" && f.type !== "trekDates" && f.type !== "imageGallery" && (
+                    <FieldErrorList id={`${f.key}-error`} messages={fieldErrors[f.key]} />
                   )}
                   {f.helpText && (
                     <div style={{ fontSize: "0.71rem", color: "#6c757d", marginTop: 6, lineHeight: 1.55, background: "#f8f9fa", padding: "8px 12px", borderRadius: 6, borderLeft: "3px solid #adb5bd", whiteSpace: "pre-line" }}>
@@ -1036,8 +1131,10 @@ function ManagePage({
             </div>
 
             <div className="mt-4 d-flex gap-2">
-              <button type="submit" className="btn btn-success btn-sm px-4">{editId ? "Update" : "Save Listing"}</button>
-              {onPreview && <button type="button" className="btn btn-outline-primary btn-sm px-4" onClick={() => onPreview(form)}>Preview</button>}
+              <button type="submit" className="btn btn-success btn-sm px-4" disabled={saving}>
+                {saving ? (editId ? "Updating..." : "Saving...") : (editId ? "Update" : "Save Listing")}
+              </button>
+              {onPreview && <button type="button" className="btn btn-outline-primary btn-sm px-4" onClick={() => onPreview(form)} disabled={saving}>Preview</button>}
               <button type="button" className="btn btn-outline-secondary btn-sm" onClick={handleCancel}>Cancel</button>
             </div>
           </form>

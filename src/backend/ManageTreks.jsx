@@ -2,6 +2,7 @@ import ManagePage from "./ManagePage";
 import { slugifyTrekName } from "../utils/slugify";
 import { replaceTrekDates } from "../data/trekDatesStorage";
 import { CATALOG_HUBS, hubBySlug } from "../data/catalogHubs";
+import { safeSetSessionJson } from "../utils/safeStorage";
 
 const parseDisplayDate = (value) => {
   if (!value) return "";
@@ -343,7 +344,7 @@ function handleTrekPersist(item) {
 function handlePreview(form) {
   const prepared = prepareTrekForm(form);
   const slug = slugifyTrekName(prepared.name || "trek-preview");
-  sessionStorage.setItem("gt_trek_preview", JSON.stringify(prepared));
+  safeSetSessionJson("gt_trek_preview", prepared);
   window.open(`/treks/${slug}?preview=1`, "_blank");
 }
 
