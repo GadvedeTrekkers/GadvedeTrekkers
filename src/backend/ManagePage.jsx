@@ -11,6 +11,13 @@ import { validateAdminForm, firstInvalidFieldKey, batchIndexFromMessage } from "
 import { mapAdminApiError, summariseFieldErrors } from "./adminErrorMessages";
 import { isSavedSelectValueMissing, nativeInvalidToastMessage, numberInputStep } from "./adminNativeConstraints";
 import { compressImageToJpeg } from "../utils/compressImage";
+import {
+  galleryUploadFailureMessages,
+  isInlineImage,
+  parseGalleryValue,
+  uploadGalleryImage,
+  uploadInlineGalleryImages,
+} from "../services/productImageUpload";
 import { friendlyStorageErrorMessage, isQuotaExceededError, QUOTA_CACHE_WARNING_TOAST } from "../utils/safeStorage";
 
 const CITY_STOPS = {
@@ -383,10 +390,11 @@ function DiscountCodesField({ value, onChange, enabled, onToggle, options = [] }
   );
 }
 
-function ImageGalleryField({ value, onChange, errorMessages = [] }) {
-  const images = parseJsonValue(value, []);
+function ImageGalleryField({ value, onChange, errorMessages = [], uploadSlug = "", storageKey = "" }) {
+  const images = parseGalleryValue(value);
   const [uploadError, setUploadError] = useState("");
   const [compressing, setCompressing] = useState(false);
+  const [urlDraft, setUrlDraft] = useState("");
 
   const updateImages = (next) => onChange(JSON.stringify(next));
 
@@ -398,49 +406,71 @@ function ImageGalleryField({ value, onChange, errorMessages = [] }) {
     setUploadError("");
     setCompressing(true);
     try {
-      const results = await Promise.allSettled(files.map((file) => compressImageToJpeg(file)));
-      const next = [];
-      const failures = [];
-      results.forEach((result, index) => {
-        if (result.status === "fulfilled" && result.value?.dataUrl) {
-          next.push(result.value.dataUrl);
-        } else {
-          failures.push(files[index]?.name || "image");
+      // 1) Compress in the browser (drops EXIF/GPS). 2) Upload to photo storage through the admin API.
+      // Only the returned https URL goes into the form, so the listing never carries base64 photos.
+      const added = [];
+      const problems = [];
+      for (let index = 0; index < files.length; index += 1) {
+        const name = files[index]?.name || `image ${index + 1}`;
+        let dataUrl;
+        try {
+          const compressed = await compressImageToJpeg(files[index]);
+          dataUrl = compressed?.dataUrl;
+          if (!dataUrl) throw new Error("Upload a JPG, PNG or WebP under 10 MB.");
+        } catch (error) {
+          problems.push(`${name}: ${error?.message || "Upload a JPG, PNG or WebP under 10 MB."}`);
+          continue;
         }
-      });
-      if (next.length) updateImages([...images, ...next]);
-      if (failures.length) {
-        const reasons = results
-          .map((result, index) => {
-            if (result.status === "fulfilled") return null;
-            const name = files[index]?.name || "image";
-            const reason = result.reason?.message || "Upload a JPG, PNG or WebP under 10 MB.";
-            return `${name}: ${reason}`;
-          })
-          .filter(Boolean);
-        setUploadError(
-          reasons.length
-            ? `Could not add ${reasons.length === files.length ? "these images" : "some images"}. ${reasons.join(" ")}`
-            : "Could not add those images. Upload a JPG, PNG or WebP under 10 MB."
-        );
+        try {
+          added.push(await uploadGalleryImage(dataUrl, { slug: uploadSlug, storageKey }));
+        } catch (error) {
+          problems.push(`${name}: could not be uploaded to photo storage (${error?.message || "upload failed"}). It was not added. Please try again.`);
+        }
+      }
+      if (added.length) updateImages([...images, ...added]);
+      if (problems.length) {
+        setUploadError(`Could not add ${problems.length === files.length ? "these images" : "some images"}. ${problems.join(" ")}`);
       }
     } finally {
       setCompressing(false);
     }
   };
 
+  const addUrl = () => {
+    const url = urlDraft.trim();
+    if (!url) return;
+    if (!/^https:\/\//i.test(url) && !url.startsWith("/")) {
+      setUploadError("Paste a full https:// image link (for example a Supabase Storage link), or upload a photo from your computer.");
+      return;
+    }
+    setUploadError("");
+    updateImages([...images, url]);
+    setUrlDraft("");
+  };
+
   const removeImage = (index) => {
     updateImages(images.filter((_, i) => i !== index));
   };
 
+  const inlineCount = images.filter(isInlineImage).length;
+
   return (
     <div className="adm-pickups-wrap">
       <div className="small text-muted mb-2">
-        Upload at least 3 images from your system. The banner preview uses cover crop so you can check how the trek hero will look.
+        Upload photos from your system (they are stored in photo storage), or paste an https:// image link. The banner preview uses cover crop so you can check how the hero will look.
       </div>
-      {compressing && <div className="small text-muted mb-2">Compressing images…</div>}
+      {compressing && <div className="small text-muted mb-2">Uploading images…</div>}
       {uploadError && <div className="small text-danger mb-2" role="alert">{uploadError}</div>}
-      <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple className={`form-control form-control-sm mb-3${errorMessages.length ? " is-invalid" : ""}`} aria-invalid={errorMessages.length ? true : undefined} onChange={handleFiles} disabled={compressing} />
+      {inlineCount > 0 && (
+        <div className="small text-warning-emphasis mb-2">
+          {inlineCount} photo{inlineCount === 1 ? " is" : "s are"} stored inside this listing. They will be moved to photo storage when you save.
+        </div>
+      )}
+      <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple className={`form-control form-control-sm mb-2${errorMessages.length ? " is-invalid" : ""}`} aria-invalid={errorMessages.length ? true : undefined} onChange={handleFiles} disabled={compressing} />
+      <div className="input-group input-group-sm mb-3">
+        <input type="text" inputMode="url" className="form-control" placeholder="https://… image link" value={urlDraft} onChange={(e) => setUrlDraft(e.target.value)} aria-label="Image link" />
+        <button type="button" className="btn btn-outline-success" onClick={addUrl} disabled={compressing}>Add Link</button>
+      </div>
       <FieldErrorList messages={errorMessages} />
       <div className="row g-3">
         {images.map((image, index) => (
@@ -976,8 +1006,28 @@ function ManagePage({
         return;
       }
 
-      const preparedForm = transformForm ? transformForm(form, { editId }) : form;
+      let preparedForm = transformForm ? transformForm(form, { editId }) : form;
       setSaving(true);
+
+      // Older listings can still hold base64 photos (saved before photo storage). Move them to storage
+      // before saving so the database only ever gets https links.
+      if (fields.some((f) => f.type === "imageGallery")) {
+        const gallery = parseGalleryValue(preparedForm.imageGallery);
+        if (gallery.some(isInlineImage)) {
+          const moved = await uploadInlineGalleryImages(gallery, {
+            slug: preparedForm.slug || preparedForm.shortName || preparedForm.name || preparedForm.title || "",
+            storageKey,
+          });
+          if (moved.failures.length) {
+            const messages = galleryUploadFailureMessages(moved.failures);
+            setFieldErrors((previous) => ({ ...previous, imageGallery: messages }));
+            toast?.error(`Not saved: ${messages.length} gallery photo${messages.length === 1 ? "" : "s"} could not be uploaded to photo storage. See the highlighted image gallery field.`);
+            return;
+          }
+          preparedForm = { ...preparedForm, imageGallery: JSON.stringify(moved.images) };
+          if (isInlineImage(preparedForm.image)) preparedForm.image = moved.images[0] || "";
+        }
+      }
       let result;
       if (editId) {
         result = await update(editId, preparedForm, { notify: false });
@@ -1118,7 +1168,7 @@ function ManagePage({
                       options={f.options || []}
                     />
                   ) : f.type === "imageGallery" ? (
-                    <ImageGalleryField value={form[f.key] ?? "[]"} onChange={(val) => updateField(f.key, val)} errorMessages={fieldErrors[f.key] || []} />
+                    <ImageGalleryField value={form[f.key] ?? "[]"} onChange={(val) => updateField(f.key, val)} errorMessages={fieldErrors[f.key] || []} uploadSlug={form.slug || form.shortName || form.name || form.title || ""} storageKey={storageKey} />
                   ) : (
                     <input type={f.type === "url" ? "text" : (f.type || "text")} inputMode={f.type === "url" || /Url$|URL$|Link$/.test(f.key || "") ? "url" : undefined} step={numberInputStep(f.type, f.step)} className={`form-control form-control-sm${inputInvalidProps(f.key, fieldErrors).className}`} aria-invalid={inputInvalidProps(f.key, fieldErrors)["aria-invalid"]} aria-describedby={inputInvalidProps(f.key, fieldErrors)["aria-describedby"]} value={form[f.key] ?? ""} onChange={(e) => updateField(f.key, e.target.value)} placeholder={f.placeholder || ""} aria-required={f.required || undefined} />
                   )}

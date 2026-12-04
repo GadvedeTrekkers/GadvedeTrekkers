@@ -11,6 +11,11 @@ import {
 } from "../utils/productMapper.js";
 import { inferHubSlug, isCatalogHubSlug, publicCardImage } from "../../../shared/catalogHubs.js";
 import { publicTripPhoto } from "../../../shared/publicTrips.js";
+import {
+  dropInlineImagesFromRawItem,
+  isDataUrl,
+  replaceInlineImagesWithStorageUrls,
+} from "../utils/productImageStorage.js";
 
 const PRODUCT_OPTIONAL_COLUMNS = ["hub_slug", "destination", "category", "media", "availability_mode", "available_from", "available_until", "daily_capacity"];
 const BATCH_OPTIONAL_COLUMNS = ["end_date", "departure_city", "price", "seats_total"];
@@ -360,10 +365,36 @@ export async function getAdminProducts(req, res) {
 
 export async function upsertAdminProduct(req, res) {
   try {
-    const { storageKey, item } = req.body;
-    console.log("upsertAdminProduct: Received request", { storageKey, itemId: item?.id, itemName: item?.name || item?.title });
-    
+    const { storageKey, item: receivedItem } = req.body;
+    console.log("upsertAdminProduct: Received request", { storageKey, itemId: receivedItem?.id, itemName: receivedItem?.name || receivedItem?.title });
+
+    // Gallery photos must be Storage URLs, never inline base64 (base64 made rows multi-MB and hit statement timeouts).
+    // Old admin bundles still send data: URLs; move them to site-images/products/<slug>/ here.
+    const converted = await replaceInlineImagesWithStorageUrls(supabaseAdmin, receivedItem);
+    if (converted.failures.length) {
+      const messages = converted.failures.map(
+        (failure) => `Image ${failure.index}: ${failure.message} Remove it and upload the photo again.`
+      );
+      return res.status(400).json({
+        success: false,
+        error: `Some gallery photos could not be stored, so the listing was not saved. ${messages.join(" ")}`,
+        errors: { imageGallery: messages },
+      });
+    }
+    const item = converted.item;
+
     const productRow = productRowFromItem(storageKey, item);
+    if (productRow?.extra_content?.rawItem) {
+      productRow.extra_content = {
+        ...productRow.extra_content,
+        rawItem: dropInlineImagesFromRawItem(productRow.extra_content.rawItem, productRow.gallery),
+      };
+    }
+    const inlineLeft = [productRow?.primary_image_url, ...(productRow?.gallery || [])].some(isDataUrl);
+    if (inlineLeft) {
+      const message = "Some gallery photos are still stored inside the listing instead of photo storage. Remove them and upload the photos again.";
+      return res.status(400).json({ success: false, error: message, errors: { imageGallery: [message] } });
+    }
 
     if (!productRow) {
       console.error("upsertAdminProduct: Invalid product payload");
@@ -380,6 +411,10 @@ export async function upsertAdminProduct(req, res) {
 
     if (saved.error) {
       console.error("upsertAdminProduct: Supabase error", saved.error);
+      if (/statement timeout/i.test(String(saved.error.message || ""))) {
+        const message = "The database took too long to save this listing, so nothing was changed. This usually happens when photos are stored inside the listing. Remove the gallery photos, upload them again, and save.";
+        return res.status(504).json({ success: false, error: message, errors: { imageGallery: [message] } });
+      }
       return res.status(500).json({ success: false, error: saved.error.message });
     }
 
