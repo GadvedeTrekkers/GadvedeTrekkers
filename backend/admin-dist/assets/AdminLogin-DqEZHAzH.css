@@ -1,0 +1,1 @@
+.login-form__submit{background:#1d8a4e;color:#fff;font-weight:600;border:none;cursor:pointer;transition:background .18s ease,box-shadow .18s ease}.login-form__submit:hover:not(:disabled){background:#166b3c;color:#fff}.login-form__submit:focus-visible{outline:3px solid #86efac;outline-offset:2px}.login-form__submit:disabled{background:#6b726d;color:#cfd3cf;cursor:not-allowed}
