@@ -1,5 +1,6 @@
 import { replaceTourDates } from "./tourDatesStorage";
 import { replaceTrekDates } from "./trekDatesStorage";
+import { safeSetLocalJson } from "../utils/safeStorage";
 
 function parseJsonValue(value, fallback) {
   try {
@@ -53,9 +54,10 @@ export function getAdminItems(key) {
 }
 
 export function saveAdminItems(key, items) {
-  localStorage.setItem(key, JSON.stringify(items));
+  const result = safeSetLocalJson(key, items);
   syncDerivedDateStores(key, items);
-  notifyStorageUpdate(key, items);
+  if (result.ok) notifyStorageUpdate(key, items);
+  return result;
 }
 
 export function normaliseItem(item) {

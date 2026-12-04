@@ -1,6 +1,8 @@
 /* ══════════════════════════════════════════════
    activityLogStorage.js — Gadvede Trekkers
 ══════════════════════════════════════════════ */
+import { safeSetLocalJson } from "../utils/safeStorage";
+
 const LOGS_KEY = "gt_activity_logs";
 
 function _uid() {
@@ -36,7 +38,7 @@ export function logActivity({ action, actionLabel, details = "", module = "Gener
     severity,
   };
   const updated = [entry, ...getAllLogs()].slice(0, 2000);
-  localStorage.setItem(LOGS_KEY, JSON.stringify(updated));
+  safeSetLocalJson(LOGS_KEY, updated);
   return entry;
 }
 
