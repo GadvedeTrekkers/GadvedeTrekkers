@@ -51,7 +51,7 @@ describe("registrationOptionsFor", () => {
     expect(o.pickupsByOption["Malvan to Malvan"]).toEqual([OTHER_PICKUP]);
   });
   it("falls back to base price when there are no plans or options", () => {
-    expect(by("alibaug-camping").priceOptions).toEqual([{ key: "Per person", label: "Per person", price: 1000 }]);
+    expect(by("alibaug-camping").priceOptions).toEqual([{ key: "Per person", label: "Per person", price: 1000, pricingUnit: "person", perLabel: "/person" }]);
   });
 });
 

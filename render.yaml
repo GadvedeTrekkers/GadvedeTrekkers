@@ -60,6 +60,15 @@ services:
         sync: false
       - key: VITE_SUPABASE_ANON_KEY
         sync: false
+      # Analytics IDs are build-time (Vite inlines import.meta.env). Set in the Render
+      # dashboard on this static service, then trigger a rebuild. Leave empty to disable.
+      # Do not also add the Meta Pixel as a GTM tag, or PageView will fire twice.
+      - key: VITE_META_PIXEL_ID
+        sync: false
+      - key: VITE_GTM_ID
+        sync: false
+      - key: VITE_GA_MEASUREMENT_ID
+        sync: false
     # Response headers (Render ignores public/_headers; static sites take them from here or the Dashboard).
     # HSTS: 1 year, no includeSubDomains/preload on purpose (other gadvede.com subdomains are unverified).
     headers:

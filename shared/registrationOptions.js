@@ -7,6 +7,7 @@
  * Output: { slug, name, type, typeLabel, priceOptions[], dates[], pickupsByOption{} }.
  *
  * Price options, first source that has data wins:
+ *   0. stayTypes       active camping stay types (Tent, Chalet …)  → one option per stay type (optionKind "stay")
  *   1. departurePlans  {"Pune": {price, pickupPoints}}   → one option per departure city
  *   2. pricingOptions  "Label|price|description" lines   → one option per line (tours)
  *   3. base price                                         → "Per person"
@@ -16,6 +17,8 @@
  * Dates: open batches from 3 days ago onwards (status not CANCELLED/CLOSED), filtered to the option's city when the
  * batch has one. "Other date" (OTHER_DATE) is always allowed; the customer then types the date.
  */
+
+import { activeStayTypes, stayCapacityLabel, stayPerLabel, pricingUnitOf } from "./stayTypes.js";
 
 export const OTHER_DATE = "__other__";
 export const OTHER_PICKUP = "I will reach directly / other (mention in notes)";
@@ -91,9 +94,18 @@ export function registrationOptionsFor(item = {}, { now = new Date() } = {}) {
   const legacyMap = legacyPickups && typeof legacyPickups === "object" && !Array.isArray(legacyPickups) ? legacyPickups : {};
   const flatPickups = pickupList(Array.isArray(item.pickup_points) ? item.pickup_points : parseJsonish(item.pickup_points, []));
 
-  let priceOptions = planEntries
-    .map(([city, plan]) => ({ key: cleanText(city), label: `From ${cleanText(city)}`, price: positivePrice(plan?.price) }))
-    .filter((opt) => opt.key && opt.price);
+  const stays = activeStayTypes(item);
+  let priceOptions = stays.length
+    ? stays.map((st) => ({
+        key: cleanText(st.name),
+        label: [cleanText(st.name), stayCapacityLabel(st)].filter(Boolean).join(" — "),
+        price: st.price,
+        pricingUnit: st.pricingUnit,
+        perLabel: stayPerLabel(st),
+      }))
+    : planEntries
+      .map(([city, plan]) => ({ key: cleanText(city), label: `From ${cleanText(city)}`, price: positivePrice(plan?.price), pricingUnit: "person", perLabel: "/person" }))
+      .filter((opt) => opt.key && opt.price);
   if (!priceOptions.length) {
     priceOptions = parsePricingOptionLines(item.pricingOptions).map((opt) => ({
       key: opt.label,
@@ -103,11 +115,13 @@ export function registrationOptionsFor(item = {}, { now = new Date() } = {}) {
           ? opt.description
           : `${opt.label} — ${opt.description}`,
       price: opt.price,
+      pricingUnit: "person",
+      perLabel: "/person",
     }));
   }
   if (!priceOptions.length) {
     const base = positivePrice(item.price ?? item.base_price);
-    if (base) priceOptions = [{ key: "Per person", label: "Per person", price: base }];
+    if (base) priceOptions = [{ key: "Per person", label: "Per person", price: base, pricingUnit: "person", perLabel: "/person" }];
   }
 
   const everyPickup = [
@@ -153,7 +167,8 @@ export function registrationOptionsFor(item = {}, { now = new Date() } = {}) {
     name: cleanText(item.name || item.title || ""),
     type,
     typeLabel: TYPE_LABELS[type] || "Event",
-    priceOptions,
+    priceOptions: priceOptions.map((opt) => ({ ...opt, pricingUnit: pricingUnitOf(opt.pricingUnit), perLabel: opt.perLabel || stayPerLabel(opt) })),
+    optionKind: stays.length ? "stay" : "package",
     dates,
     pickupsByOption,
   };

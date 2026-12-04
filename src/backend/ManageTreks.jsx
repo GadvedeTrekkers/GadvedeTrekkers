@@ -86,7 +86,7 @@ const FIELDS = [
   { key: "reviews",       label: "Review Count",           type: "number",  placeholder: "190", col: 4 },
   { key: "imageGallery",  label: "Trek Banner Images",     type: "imageGallery", col: 12 },
   { key: "itineraryPdfUrl", label: "Itinerary PDF URL", placeholder: "/itineraries/trek-name.pdf or https://...", col: 12 },
-  { key: "trekDateBatches", label: "Trek Dates & WhatsApp Group Links", type: "trekDates", col: 12 },
+  { key: "trekDateBatches", label: "Trek Dates (WhatsApp group link optional)", type: "trekDates", col: 12 },
 
   /* ── Trek Details ── */
   { key: "baseVillage",       label: "Base Village",         placeholder: "Pachnai Village", col: 4 },

@@ -12,7 +12,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { siteContentApi } from "../api/siteContent.api";
 import { getCurrentAdminUser } from "../data/permissionStorage";
-import { SITE_CONTENT_SECTIONS, emptyContent, isFilled, sectionFor, validateContent } from "../../shared/siteContent.js";
+import { SITE_CONTENT_SECTIONS, emptyContent, emptyListItem, isFilled, sectionFor, validateContent } from "../../shared/siteContent.js";
+import HeroEditor from "./HeroEditor";
 import "./ProfileSetup.css";
 import "./SiteContent.css";
 
@@ -31,11 +32,11 @@ function shapeFor(key, content) {
   if (!content || typeof content !== "object") return base;
   const s = sectionFor(key);
   const out = { ...base };
-  for (const f of s.fields) out[f.name] = content[f.name] ?? "";
+  for (const f of s.fields) out[f.name] = content[f.name] ?? (f.type === "toggle" ? "true" : "");
   if (s.list) {
     out[s.list.name] = (Array.isArray(content[s.list.name]) ? content[s.list.name] : []).map((it) => {
       const item = {};
-      for (const f of s.list.fields) item[f.name] = it?.[f.name] ?? "";
+      for (const f of s.list.fields) item[f.name] = it?.[f.name] ?? (f.type === "toggle" ? "true" : "");
       return item;
     });
   }
@@ -52,10 +53,21 @@ function Field({ field, value, error, onChange, id }) {
     id, className: `ps-input${field.type === "textarea" ? " ps-textarea" : ""}`, value: value ?? "",
     maxLength: field.max, onChange: (e) => onChange(e.target.value),
   };
+  if (field.type === "toggle") {
+    const on = value !== "false";
+    return (
+      <label className="ps-field sc-toggle-field" htmlFor={id}>
+        <span className="ps-label">{field.label}</span>
+        <input id={id} type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked ? "true" : "false")} />
+        <span>{on ? "Active" : "Inactive"}</span>
+        {error ? <span className="ps-error">{error}</span> : null}
+      </label>
+    );
+  }
   return (
     <label className={`ps-field${field.type === "textarea" ? " ps-field--wide" : ""}`} htmlFor={id}>
       <span className="ps-label">{field.label}{field.required ? <span className="ps-req">*</span> : null}</span>
-      {field.type === "textarea" ? <textarea {...common} rows={field.max > 1000 ? 6 : 3} /> : <input {...common} type="text" placeholder={field.type === "url" ? "https://… or /path" : ""} />}
+      {field.type === "textarea" ? <textarea {...common} rows={field.max > 1000 ? 6 : 3} /> : <input {...common} type="text" placeholder={field.placeholder || (field.type === "url" ? "https://… or /path" : field.fallback ? `Default: ${field.fallback}` : "")} />}
       {error ? <span className="ps-error">{error}</span> : null}
     </label>
   );
@@ -68,6 +80,7 @@ export default function SiteContent() {
   const [loadError, setLoadError] = useState("");
   const [activeKey, setActiveKey] = useState(SITE_CONTENT_SECTIONS[0].key);
   const [form, setForm] = useState(() => emptyContent(SITE_CONTENT_SECTIONS[0].key));
+  const [trustForm, setTrustForm] = useState(() => emptyContent("home.heroTrust"));
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState("");
@@ -87,9 +100,13 @@ export default function SiteContent() {
 
   useEffect(() => {
     setForm(shapeFor(activeKey, row?.draft ?? row?.published));
+    if (activeKey === "home.hero") {
+      const t = rows?.["home.heroTrust"];
+      setTrustForm(shapeFor("home.heroTrust", t?.draft ?? t?.published));
+    }
     setErrors({});
     setDirty(false);
-  }, [activeKey, row]);
+  }, [activeKey, row, rows]);
 
   const groups = useMemo(() => {
     const out = [];
@@ -127,7 +144,7 @@ export default function SiteContent() {
   };
   const addItem = () => {
     setForm((f) => {
-      const item = Object.fromEntries(section.list.fields.map((fl) => [fl.name, ""]));
+      const item = emptyListItem(section.list.fields);
       return { ...f, [section.list.name]: [...f[section.list.name], item] };
     });
     setDirty(true);
@@ -161,13 +178,25 @@ export default function SiteContent() {
 
   const saveDraft = () => {
     const { errors: errs, content } = validateContent(activeKey, form);
-    setErrors(errs);
-    if (Object.keys(errs).length) { setNotice({ tone: "error", text: "Please fix the highlighted fields" }); return; }
-    run("save", () => siteContentApi.saveDraft(activeKey, content), "Draft saved. It is not on the site until you publish it.");
+    const trust = activeKey === "home.hero" ? validateContent("home.heroTrust", trustForm) : null;
+    const allErrs = { ...errs, ...(trust?.errors || {}) };
+    setErrors(allErrs);
+    if (Object.keys(allErrs).length) { setNotice({ tone: "error", text: "Please fix the highlighted fields" }); return; }
+    run("save", async () => {
+      const data = await siteContentApi.saveDraft(activeKey, content);
+      if (trust) updateRow(await siteContentApi.saveDraft("home.heroTrust", trust.content));
+      return data;
+    }, "Draft saved. It is not on the site until you publish it.");
   };
   const publish = () => {
     if (dirty) { setNotice({ tone: "error", text: "Save the draft first, then publish." }); return; }
-    run("publish", () => siteContentApi.publish(activeKey), "Published. The site shows it within about a minute.");
+    run("publish", async () => {
+      const data = await siteContentApi.publish(activeKey);
+      if (activeKey === "home.hero" && isFilled("home.heroTrust", rows?.["home.heroTrust"]?.draft)) {
+        try { updateRow(await siteContentApi.publish("home.heroTrust")); } catch { /* hero published; trust can be published from its own section */ }
+      }
+      return data;
+    }, "Published. The site shows it within about a minute.");
   };
   const hide = () => {
     if (!window.confirm("Take this section off the website? Your draft is kept and you can publish it again.")) return;
@@ -221,7 +250,9 @@ export default function SiteContent() {
             </div>
           </div>
 
-          {section.fields.length ? (
+          {activeKey === "home.hero" ? (
+            <HeroEditor form={form} setForm={setForm} trustForm={trustForm} setTrustForm={setTrustForm} errors={errors} setDirty={setDirty} />
+          ) : section.fields.length ? (
             <div className="ps-grid">
               {section.fields.map((f) => (
                 <Field key={f.name} id={`sc-${f.name}`} field={f} value={form[f.name]} error={errors[f.name]} onChange={(v) => setTop(f.name, v)} />
@@ -229,7 +260,7 @@ export default function SiteContent() {
             </div>
           ) : null}
 
-          {section.list ? (
+          {activeKey !== "home.hero" && section.list ? (
             <div className="ps-mt">
               <div className="sc-list-head">
                 <strong>{section.list.label}</strong>

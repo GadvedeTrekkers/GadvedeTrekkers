@@ -87,6 +87,11 @@ function AdminLayout() {
     if (!isAdminAuthenticated()) navigate("/admin");
   }, [navigate]);
 
+  // UI audit t151u: admin-specific browser-tab title.
+  useEffect(() => {
+    document.title = "Admin Panel — Gadvede Trekkers";
+  }, []);
+
   /* Customers and bookings are no longer kept in localStorage: load them from
      the backend (admin JWT) into memory, then re-mount the current page once. */
   useEffect(() => {

@@ -566,10 +566,10 @@ function TrekPaymentsTab({ tick, onRefresh }) {
               value={entryFeesInput} onChange={(e) => setEntryFeesInput(e.target.value)} />
           </div>
           <div>
-            <label className="form-label" style={{ fontSize: 12, fontWeight: 600 }}>📱 WhatsApp Group Link</label>
-            <input type="url" className="form-control form-control-sm" placeholder="https://chat.whatsapp.com/..."
+            <label className="form-label" style={{ fontSize: 12, fontWeight: 600 }}>📱 WhatsApp Group Link (optional)</label>
+            <input type="text" inputMode="url" autoComplete="off" className="form-control form-control-sm" placeholder="https://chat.whatsapp.com/..."
               value={whatsappGroupLink} onChange={(e) => setWhatsappGroupLink(e.target.value)} />
-            <small className="text-muted" style={{ fontSize: 10 }}>Visible to assigned trek leader</small>
+            <small className="text-muted" style={{ fontSize: 10 }}>Optional. Visible to the assigned trek leader if set.</small>
           </div>
         </div>
 
@@ -690,7 +690,9 @@ function TrekPaymentsTab({ tick, onRefresh }) {
                               {waEditId === rec.paymentId ? (
                                 <>
                                   <input
-                                    type="url"
+                                    type="text"
+                                    inputMode="url"
+                                    autoComplete="off"
                                     className="form-control form-control-sm"
                                     style={{ flex: 1, minWidth: 220 }}
                                     placeholder="https://chat.whatsapp.com/..."

@@ -15,6 +15,7 @@ import {
   normalizeIndianMobile,
   registrationOptionsFor,
 } from "../../../shared/registrationOptions.js";
+import { isPerUnitStay, pricedQuantity, stayTotal, stayUnitNoun, pricingUnitOf, MAX_STAY_UNITS } from "../../../shared/stayTypes.js";
 
 /**
  * "Already paid by bank transfer / UPI? Register your payment" (Pratik, t81u).
@@ -149,8 +150,23 @@ export function validateSubmission(body = {}, event, { now = new Date() } = {}) 
     }
   }
 
-  const pricePerPerson = option?.price ?? null;
-  const totalAmount = pricePerPerson && Number.isInteger(count) ? pricePerPerson * count : null;
+  // Per-person stays (and treks/tours) are priced by guests; per-tent / per-room / per-unit stays are priced by units (t145u).
+  const pricingUnit = pricingUnitOf(option?.pricingUnit);
+  const perUnit = option ? isPerUnitStay(pricingUnit) : false;
+  let unitsCount = null;
+  if (perUnit) {
+    const n = Number(body.unitsCount);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_STAY_UNITS) err("unitsCount", `Enter the number of ${stayUnitNoun(pricingUnit, 2)} (1–${MAX_STAY_UNITS}).`);
+    else unitsCount = n;
+  }
+  const pricePerPerson = option?.price ?? null; // unit price (per person, tent, room or unit) — column name is historical
+  const qty = option ? pricedQuantity({ pricingUnit, unitsCount, participantsCount: count }) : null;
+  const totalAmount = stayTotal({ price: pricePerPerson, pricingUnit, unitsCount, participantsCount: count });
+  const optionLabel = option
+    ? (perUnit && unitsCount
+      ? `${option.label} · ${unitsCount} × ₹${Number(pricePerPerson).toLocaleString("en-IN")} per ${pricingUnit}`
+      : option.label)
+    : "";
   const amountPaid = Number(String(body.amountPaid ?? "").replace(/[₹,\s]/g, ""));
   if (!Number.isFinite(amountPaid) || amountPaid < 1 || amountPaid > 1_000_000) err("amountPaid", "Enter the amount you paid.");
   const paymentDate = s(body.paymentDate, 10);
@@ -172,13 +188,14 @@ export function validateSubmission(body = {}, event, { now = new Date() } = {}) 
   if (Object.keys(errors).length) return { errors };
   return {
     screenshot,
+    pricing: { pricingUnit, unitsCount: perUnit ? unitsCount : null, quantity: qty, perLabel: option?.perLabel || "/person" },
     row: {
       status: "pending_verification",
       event_slug: options.slug,
       event_name: options.name,
       event_type: options.type,
       price_option: option.key,
-      price_option_label: option.label,
+      price_option_label: optionLabel,
       batch_date: batchDate,
       batch_label: batchLabel,
       date_was_typed: dateValue === OTHER_DATE,
@@ -370,6 +387,9 @@ export function createPaymentRegistrationsRouter({
         pricePerPerson: row.price_per_person,
         totalAmount: row.total_amount,
         amountPaid: row.amount_paid,
+        pricingUnit: result.pricing?.pricingUnit,
+        unitsCount: result.pricing?.unitsCount,
+        perLabel: result.pricing?.perLabel,
       },
     });
   });

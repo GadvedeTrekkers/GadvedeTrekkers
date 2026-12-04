@@ -1,6 +1,24 @@
+/* global Buffer */
 import express from "express";
+import crypto from "crypto";
 import requireAdminJWT from "../middleware/requireAdminJWT.js";
+import { stripJpegMetadata } from "../utils/jpegStrip.js";
+import { PUBLIC_BUCKET } from "../services/businessProfile.js";
 import { SITE_CONTENT_KEYS, canEditSiteContent, isFilled, sectionFor, validateContent } from "../../../shared/siteContent.js";
+
+/** Hero photos: JPEG only (the admin editor compresses first), public bucket site-images/hero/, never overwritten or deleted. */
+export const HERO_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+export const HERO_IMAGE_PREFIX = "hero/slide-";
+
+export function decodeHeroImage(dataUrl) {
+  const m = /^data:image\/(jpe?g);base64,([A-Za-z0-9+/=\s]+)$/.exec(String(dataUrl || ""));
+  if (!m) return { error: "Upload a JPEG photo (the editor converts PNG or WebP first)." };
+  const raw = Buffer.from(m[2].replace(/\s/g, ""), "base64");
+  if (raw.length > HERO_IMAGE_MAX_BYTES) return { error: "Photo must be under 2 MB after compression." };
+  const clean = stripJpegMetadata(raw);
+  if (!clean) return { error: "The photo could not be read. Please upload a clear JPG." };
+  return { buffer: clean, ext: "jpg", contentType: "image/jpeg" };
+}
 
 /**
  * Site Content (Pratik t129u) — admin-managed copy for the public site, with draft → publish.
@@ -63,6 +81,31 @@ export function createSiteContentRouter({ db, log = (m) => console.log(m) } = {}
     updatedAt: row?.updated_at ?? null, updatedBy: row?.updated_by ?? null,
     publishedAt: row?.published_at ?? null, publishedBy: row?.published_by ?? null,
     hasUnpublishedChanges: JSON.stringify(row?.draft ?? null) !== JSON.stringify(row?.published ?? null),
+  });
+
+  const publicUrl = (client, path) => {
+    try { return client.storage.from(PUBLIC_BUCKET).getPublicUrl(path)?.data?.publicUrl || ""; } catch { return ""; }
+  };
+
+  /**
+   * POST /api/site-content/admin/image
+   * Admin JWT, Super Admin / Admin. Body { dataUrl } (JPEG data URL from compressImageToJpeg).
+   * Stores the file in the public site-images bucket under hero/ and returns the public URL only.
+   * The photo is never written into site_content (that row stores the URL). No overwrite, no delete.
+   */
+  router.post("/admin/image", requireAdminJWT, requireEditor, async (req, res) => {
+    const img = decodeHeroImage(req.body?.dataUrl);
+    if (img.error) return res.status(400).json({ success: false, error: img.error });
+    let client;
+    try { client = await getDb(); } catch { return res.status(500).json({ success: false, error: "Database unavailable" }); }
+    if (!client?.storage?.from) return res.status(500).json({ success: false, error: "Storage is not available" });
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    const path = `${HERO_IMAGE_PREFIX}${stamp}-${crypto.randomBytes(5).toString("hex")}.${img.ext}`;
+    const up = await client.storage.from(PUBLIC_BUCKET).upload(path, img.buffer, { contentType: img.contentType, upsert: false, cacheControl: "31536000" });
+    if (up?.error) return res.status(500).json({ success: false, error: "Upload failed" });
+    const url = publicUrl(client, path);
+    log(`site-content: hero image uploaded by ${String(req.admin?.username ?? "unknown")} (${path})`);
+    res.status(201).json({ success: true, data: { path, url, bytes: img.buffer.length } });
   });
 
   router.get("/", async (req, res) => {

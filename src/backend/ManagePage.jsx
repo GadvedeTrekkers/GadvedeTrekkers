@@ -5,6 +5,7 @@ import { getPickupLocationCatalog, getPickupLocationsForCity, rememberPickupLoca
 import { apiRequest } from "../api/backendClient";
 import { formatTimeFromInput, toTimeInputValue } from "../utils/pickupTime";
 import InfoTooltip from "../components/InfoTooltip";
+import StayTypesField from "./StayTypesField";
 import { useToast } from "../components/Toast";
 import { validateAdminForm, firstInvalidFieldKey, batchIndexFromMessage } from "./adminFormValidation";
 import { mapAdminApiError, summariseFieldErrors } from "./adminErrorMessages";
@@ -233,7 +234,7 @@ function TrekDatesField({ value, onChange, errorMessages = [] }) {
   return (
     <div className="adm-pickups-wrap">
       <div className="small text-muted mb-2">
-        Guide: add each departure batch date once, then optionally attach the matching WhatsApp group link for that batch.
+        Guide: add each departure batch date once. A WhatsApp group link is optional — leave it blank if the group is not ready yet.
       </div>
       {errorMessages.length > 0 && (
         <div className="alert alert-danger py-2 px-3 small mb-3">
@@ -243,7 +244,7 @@ function TrekDatesField({ value, onChange, errorMessages = [] }) {
         </div>
       )}
       <div className="d-flex justify-content-between align-items-center mb-2">
-        <div className="small text-muted">Add multiple departure dates and map the WhatsApp group link for each batch.</div>
+        <div className="small text-muted">Add multiple departure dates. WhatsApp group links are optional.</div>
         <button type="button" className="btn btn-outline-success btn-sm" onClick={addRow}>+ Add Date</button>
       </div>
 
@@ -285,6 +286,7 @@ function TrekDatesField({ value, onChange, errorMessages = [] }) {
               <div className="col-md-8">
                 <label className="form-label small fw-semibold mb-1">WhatsApp Group Link (optional)</label>
                 <input type="text" inputMode="url" autoComplete="off" className={cls(waInvalid)} aria-invalid={waInvalid || undefined} placeholder="https://chat.whatsapp.com/..." value={row.whatsappGroupLink || ""} onChange={(e) => updateRow(row.id, "whatsappGroupLink", e.target.value)} />
+                <div className="form-text">Leave blank if the group is not ready yet. If you add a link, it must start with http:// or https://.</div>
               </div>
               <div className="col-md-1">
                 <button type="button" className="btn btn-outline-danger btn-sm w-100" onClick={() => removeRow(row.id)}>x</button>
@@ -1101,6 +1103,8 @@ function ManagePage({
                     <PickupPointsField value={form[f.key] ?? "{}"} onChange={(val) => updateField(f.key, val)} cities={f.cities || []} errorMessages={fieldErrors[f.key] || []} />
                   ) : f.type === "trekDates" ? (
                     <TrekDatesField value={form[f.key] ?? "[]"} onChange={(val) => updateField(f.key, val)} errorMessages={fieldErrors[f.key] || []} />
+                  ) : f.type === "stayTypes" ? (
+                    <StayTypesField value={form[f.key] ?? "[]"} onChange={(val) => updateField(f.key, val)} errorMessages={fieldErrors[f.key] || []} />
                   ) : f.type === "departurePlans" ? (
                     <EnhancedDeparturePlansField value={form[f.key] ?? "{}"} onChange={(val) => updateField(f.key, val)} cityOptions={f.cityOptions || []} errorMessages={fieldErrors[f.key] || []} />
                   ) : f.type === "checklistTextarea" ? (
@@ -1118,7 +1122,7 @@ function ManagePage({
                   ) : (
                     <input type={f.type === "url" ? "text" : (f.type || "text")} inputMode={f.type === "url" || /Url$|URL$|Link$/.test(f.key || "") ? "url" : undefined} step={numberInputStep(f.type, f.step)} className={`form-control form-control-sm${inputInvalidProps(f.key, fieldErrors).className}`} aria-invalid={inputInvalidProps(f.key, fieldErrors)["aria-invalid"]} aria-describedby={inputInvalidProps(f.key, fieldErrors)["aria-describedby"]} value={form[f.key] ?? ""} onChange={(e) => updateField(f.key, e.target.value)} placeholder={f.placeholder || ""} aria-required={f.required || undefined} />
                   )}
-                  {f.type !== "pickups" && f.type !== "departurePlans" && f.type !== "trekDates" && f.type !== "imageGallery" && (
+                  {f.type !== "pickups" && f.type !== "departurePlans" && f.type !== "trekDates" && f.type !== "imageGallery" && f.type !== "stayTypes" && (
                     <FieldErrorList id={`${f.key}-error`} messages={fieldErrors[f.key]} />
                   )}
                   {f.helpText && (

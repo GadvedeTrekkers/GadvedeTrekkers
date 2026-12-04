@@ -12,7 +12,7 @@ import {
 import { inferHubSlug, isCatalogHubSlug, publicCardImage } from "../../../shared/catalogHubs.js";
 import { publicTripPhoto } from "../../../shared/publicTrips.js";
 
-const PRODUCT_OPTIONAL_COLUMNS = ["hub_slug", "destination", "category", "media"];
+const PRODUCT_OPTIONAL_COLUMNS = ["hub_slug", "destination", "category", "media", "availability_mode", "available_from", "available_until", "daily_capacity"];
 const BATCH_OPTIONAL_COLUMNS = ["end_date", "departure_city", "price", "seats_total"];
 
 function isMissingColumnError(error) {
@@ -130,9 +130,13 @@ const CATALOG_TRIP_COLUMNS = [
   "base_price",
   "sort_order",
   "created_at",
+  "availability_mode",
+  "available_from",
+  "available_until",
+  "daily_capacity",
 ];
 
-const CATALOG_TRIP_OPTIONAL_COLUMNS = ["hub_slug", "destination", "category", "difficulty"];
+const CATALOG_TRIP_OPTIONAL_COLUMNS = ["hub_slug", "destination", "category", "difficulty", "availability_mode", "available_from", "available_until", "daily_capacity"];
 const CATALOG_TRIP_IMAGE_COLUMN = "primary_image_url";
 
 const CATALOG_BATCH_COLUMNS = [
@@ -260,6 +264,10 @@ export function catalogItemFromLeanRow(row, batches = []) {
     media: image ? [{ url: image, alt: row.name || "", kind: "image" }] : [],
     trekDateBatches: batchJson,
     ...(row.product_type === "tour" ? { tourDateBatches: batchJson } : {}),
+    availabilityMode: row.availability_mode || "specific_dates",
+    availableFrom: row.available_from || "",
+    availableUntil: row.available_until || "",
+    dailyCapacity: row.daily_capacity ?? "",
   };
 }
 

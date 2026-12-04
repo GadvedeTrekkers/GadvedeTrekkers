@@ -1,3 +1,5 @@
+import { validateDailyAvailabilityForm } from "../../shared/productAvailability.js";
+
 const MAX_PICK_BYTES = 10 * 1024 * 1024;
 
 function parseStoredJson(value, fallback) {
@@ -189,6 +191,32 @@ export function validateTrekDates(rows = [], { allowPastDates = false, today = t
   return issues;
 }
 
+/** Camping stay types (Admin → Camping → Stay types). A row with any value needs a name; an Active row needs a price. */
+export function validateStayTypes(rows = []) {
+  const units = new Set(["person", "tent", "room", "unit"]);
+  const issues = [];
+  const names = new Set();
+  (rows || []).forEach((row, index) => {
+    const hasAny = ["name", "price", "description", "capacity", "imagesText"].some((k) => String(row?.[k] ?? "").trim())
+      || (Array.isArray(row?.images) && row.images.length)
+      || (Array.isArray(row?.amenities) && row.amenities.length);
+    if (!hasAny) return;
+    const label = `Stay ${index + 1}`;
+    const name = String(row?.name || "").trim();
+    if (!name) issues.push(`${label}: name is required.`);
+    else if (names.has(name.toLowerCase())) issues.push(`${label}: another stay is already called "${name}".`);
+    else names.add(name.toLowerCase());
+    const unit = String(row?.pricingUnit || "person").toLowerCase().trim();
+    if (row?.pricingUnit && !units.has(unit)) issues.push(`${label}: choose how this stay is priced (per person, tent, room or unit).`);
+    const price = Number(row?.price);
+    if (row?.active !== false && !(Number.isFinite(price) && price > 0)) issues.push(`${label}: enter a price, or switch it Inactive.`);
+    (Array.isArray(row?.images) ? row.images : []).forEach((u) => {
+      if (!/^https:\/\//i.test(String(u).trim()) && !/^\//.test(String(u).trim())) issues.push(`${label}: photo links must start with https://.`);
+    });
+  });
+  return issues;
+}
+
 function isUrlLikeField(field) {
   const key = field.key || "";
   const type = field.type || "";
@@ -275,6 +303,12 @@ export function validateAdminForm(fields, form, options = {}) {
       return;
     }
 
+    if (field.type === "stayTypes") {
+      const issues = validateStayTypes(parseStoredJson(value, []));
+      if (issues.length) nextErrors[key] = issues;
+      return;
+    }
+
     if (field.required && !String(value ?? "").trim()) {
       nextErrors[key] = [`${field.label} is required. Enter a value, then save again.`];
       return;
@@ -310,6 +344,8 @@ export function validateAdminForm(fields, form, options = {}) {
       ];
     }
   }
+
+  Object.assign(nextErrors, validateDailyAvailabilityForm(form));
 
   return nextErrors;
 }
