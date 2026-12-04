@@ -102,6 +102,7 @@ const TicketPage = lazy(() => import("../pages/Ticket/TicketPage"));
 import WeekendTrips from "../components/WeekendTrips";
 import Trips from "../pages/Trips/Trips";
 const PaymentRegistration = lazy(() => import("../pages/PaymentRegistration/PaymentRegistration"));
+const RegistrationStatus = lazy(() => import("../pages/PaymentRegistration/RegistrationStatus"));
 import BlogList from "../pages/Blog/BlogList";
 import BlogPost from "../pages/Blog/BlogPost";
 import DestinationHub from "../pages/Hubs/DestinationHub";
@@ -146,6 +147,8 @@ function AppRoutes() {
       <Route path="/blog"                  element={<BlogList />} />
       <Route path="/blog/:slug"            element={<BlogPost />} />
       <Route path="/payment-registration"  element={<PaymentRegistration />} />
+      {/* Customers check whether their payment registration is confirmed (reference + mobile/email) */}
+      <Route path="/registration-status"   element={<RegistrationStatus />} />
 
       {/* ================= TOURS ================= */}
       <Route path="/tours"                              element={<Tours />} />

@@ -1,6 +1,6 @@
 /**
  * paymentRegistrations.api.js — HTTP transport for /api/payment-registrations (t81u).
- * Public: events() + submit(). Admin (JWT): list(), screenshotUrl(), setStatus(). There is no delete.
+ * Public: events() + submit() + status(). Admin (JWT): list(), screenshotUrl(), setStatus(). There is no delete.
  */
 import { apiRequest } from "./backendClient";
 
@@ -33,6 +33,23 @@ export const paymentRegistrationsApi = {
     if (!res.ok) {
       throw new SubmitError(payload?.error || `Could not submit (${res.status}). Please try again.`, { status: res.status, errors: payload?.errors });
     }
+    return payload?.data ?? payload;
+  },
+
+  /** Public status lookup: { reference, contact } → trip + status fields only. */
+  status: async (body) => {
+    let res;
+    try {
+      res = await fetch(`${API_BASE_URL}/api/payment-registrations/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new SubmitError("No internet connection or our server is waking up. Please try again in a minute.");
+    }
+    const payload = await res.json().catch(() => null);
+    if (!res.ok) throw new SubmitError(payload?.error || `Could not check the status (${res.status}).`, { status: res.status, errors: payload?.errors });
     return payload?.data ?? payload;
   },
 

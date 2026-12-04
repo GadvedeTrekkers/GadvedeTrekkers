@@ -4,7 +4,10 @@
  *
  * Reuses the existing mailer in emailService.js (nodemailer, Gmail, env GMAIL_USER + GMAIL_APP_PASSWORD).
  * Sender: "Gadvede Trekkers" <GMAIL_USER>. Recipient: ONLY the email the customer typed (validated server-side).
- * Optional admin notice to ADMIN_NOTIFY_EMAIL (comma-separated; unset = off).
+ * Business notice for new registrations: recipients come from Admin → Profile Setup (Profile Setup → emails:
+ * "Transactions", else "Booking confirmation", else Contact → support email). The env ADMIN_NOTIFY_EMAIL
+ * (comma-separated) is only a fallback when the profile has none. Nothing set = off (logged once per registration).
+ * Also: "Registration confirmed" email to the customer when admin marks the registration Verified (status-change mail).
  * Everything the customer typed is HTML-escaped. Callers must not await this in the request path.
  * Profile Setup (t84u): when a business profile is passed, the display name is its company name and Reply-To is its
  * booking-confirmation email (falls back to the public support email, then to no Reply-To = old behaviour).
@@ -12,11 +15,14 @@
  */
 import { createTransporter } from "./emailService.js";
 import { emailRouting } from "./businessProfile.js";
+import { withDefaults } from "../../../shared/businessProfile.js";
+import { CUSTOMER_REGISTRATION_STATUS, STATUS_PAGE_PATH } from "../../../shared/registrationStatus.js";
 
 export const SENDER_NAME = "Gadvede Trekkers";
 export const WHATSAPP_DISPLAY = "+91 98561 12727";
 export const WHATSAPP_LINK = "https://wa.me/919856112727";
 export const SITE_URL = "https://www.gadvede.com/";
+export const STATUS_PAGE_URL = `${SITE_URL.replace(/\/$/, "")}${STATUS_PAGE_PATH}`;
 const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/;
 
 export function escapeHtml(value) {
@@ -102,7 +108,8 @@ export function buildRegistrationEmail(row) {
           <ol style="margin:0 0 16px 18px;padding:0;color:#103528;font-size:14px;">${participantList}</ol>
           <div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:12px;padding:12px 14px;color:#92400e;font-size:14px;line-height:1.5;margin:0 0 18px;">
             <strong>Status: Pending verification – we'll confirm shortly.</strong><br>
-            Please keep this email and your payment screenshot until your seat is confirmed.
+            Please keep this email and your payment screenshot until your seat is confirmed.<br>
+            Check your status anytime with your reference number and mobile number or email: <a href="${STATUS_PAGE_URL}" style="color:#92400e;font-weight:700;">${escapeHtml(STATUS_PAGE_URL.replace(/^https?:\/\//, ""))}</a>
           </div>
           <p style="margin:0 0 14px;color:#3b5248;font-size:14px;line-height:1.55;">Questions? WhatsApp or call us on <a href="${WHATSAPP_LINK}" style="color:#0a6a47;font-weight:700;">${WHATSAPP_DISPLAY}</a> and mention your reference number.</p>
           <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 22px;"><tr>
@@ -132,6 +139,7 @@ export function buildRegistrationEmail(row) {
     ...participants.map((p, i) => `  ${i + 1}. ${oneLine(p.name, 100)}${p.age ? `, ${p.age}` : ""}${p.gender ? `, ${p.gender}` : ""}`),
     "",
     "Please keep this email and your payment screenshot until your seat is confirmed.",
+    `Check your registration status anytime: ${STATUS_PAGE_URL}`,
     `Questions? WhatsApp or call ${WHATSAPP_DISPLAY} (${WHATSAPP_LINK}) and mention your reference number.`,
     "",
     "Gadvede Trekkers",
@@ -166,15 +174,54 @@ export function adminNotifyRecipients(env = process.env) {
 }
 
 /**
- * Sends the customer confirmation (+ optional admin notice). Never throws.
- * Returns { customer: "sent"|"skipped"|"failed", admin: "sent"|"off"|"skipped"|"failed" }.
- * Logs only the reference and an error code — no names, emails or phone numbers.
+ * Who gets the "New payment registration" business notice.
+ * 1. Admin → Profile Setup: emails.transactions → emails.bookingConfirmation → contact.supportEmail
+ * 2. fallback: env ADMIN_NOTIFY_EMAIL (comma-separated)
+ * Returns { recipients, source: "profile.emails.transactions" | ... | "env.ADMIN_NOTIFY_EMAIL" | "none" }.
+ */
+export function businessNotifyRecipients(profile, env = process.env) {
+  if (profile) {
+    const p = withDefaults(profile);
+    const candidates = [
+      ["profile.emails.transactions", p.emails?.transactions],
+      ["profile.emails.bookingConfirmation", p.emails?.bookingConfirmation],
+      ["profile.contact.supportEmail", p.contact?.supportEmail],
+    ];
+    for (const [source, value] of candidates) {
+      const e = String(value || "").trim();
+      if (EMAIL_RE.test(e)) return { recipients: [e], source };
+    }
+  }
+  const fromEnv = adminNotifyRecipients(env);
+  if (fromEnv.length) return { recipients: fromEnv, source: "env.ADMIN_NOTIFY_EMAIL" };
+  return { recipients: [], source: "none" };
+}
+
+/** Names (never values) of the Gmail env vars that are missing. */
+export function missingMailerVars(env = process.env) {
+  return ["GMAIL_USER", "GMAIL_APP_PASSWORD"].filter((k) => !String(env[k] || "").trim());
+}
+
+function mailerContext(env, transporter, profile) {
+  const routing = emailRouting(profile, { fallbackName: SENDER_NAME });
+  return {
+    from: { name: profile ? routing.senderName : SENDER_NAME, address: env.GMAIL_USER },
+    replyTo: profile ? routing.replyTo.bookingConfirmation : null,
+  };
+}
+
+/**
+ * Sends the customer "payment details received" email (+ business notice). Never throws.
+ * Returns { customer: "sent"|"skipped"|"failed"|"no_email", admin: "sent"|"off"|"skipped"|"failed" }.
+ * Logs only the reference, env var NAMES and an error code — no names, emails or phone numbers.
  */
 export async function sendRegistrationEmails(row, { env = process.env, transporter, log = console.warn, profile = null } = {}) {
-  const out = { customer: "skipped", admin: adminNotifyRecipients(env).length ? "skipped" : "off" };
+  const business = businessNotifyRecipients(profile, env);
+  const out = { customer: "skipped", admin: business.recipients.length ? "skipped" : "off" };
   const ref = oneLine(row?.reference, 40);
   if (!isConfigured(env)) {
-    log(`payment-registration email skipped (${ref}): mailer not configured`);
+    log(`payment-registration email skipped (${ref}): mailer not configured — set ${missingMailerVars(env).join(" and ")} on the backend (Render → Environment)`);
+    if (out.admin === "off") log(`payment-registration business notice off (${ref}): no notification email in Admin → Profile Setup and ADMIN_NOTIFY_EMAIL is unset`);
     return out;
   }
   let tx;
@@ -184,9 +231,7 @@ export async function sendRegistrationEmails(row, { env = process.env, transport
     if (out.admin !== "off") out.admin = "failed";
     return out;
   }
-  const routing = emailRouting(profile, { fallbackName: SENDER_NAME });
-  const from = { name: profile ? routing.senderName : SENDER_NAME, address: env.GMAIL_USER };
-  const replyTo = profile ? routing.replyTo.bookingConfirmation : null;
+  const { from, replyTo } = mailerContext(env, tx, profile);
 
   const to = String(row?.email || "").trim();
   if (EMAIL_RE.test(to)) {
@@ -198,18 +243,108 @@ export async function sendRegistrationEmails(row, { env = process.env, transport
       out.customer = "failed";
       log(`payment-registration email failed (${ref}): ${e?.code || e?.responseCode || "send error"}`);
     }
+  } else {
+    out.customer = "no_email";
   }
 
-  const admins = adminNotifyRecipients(env);
-  if (admins.length) {
+  if (business.recipients.length) {
     try {
       const notice = buildAdminNotice(row);
-      await tx.sendMail({ from, to: admins, subject: notice.subject, html: notice.html, text: notice.text });
+      await tx.sendMail({ from, to: business.recipients, subject: notice.subject, html: notice.html, text: notice.text });
       out.admin = "sent";
     } catch (e) {
       out.admin = "failed";
-      log(`payment-registration admin notice failed (${ref}): ${e?.code || e?.responseCode || "send error"}`);
+      log(`payment-registration business notice failed (${ref}): ${e?.code || e?.responseCode || "send error"}`);
     }
+  } else {
+    log(`payment-registration business notice off (${ref}): no notification email in Admin → Profile Setup (Transactions / Booking confirmation / support email) and ADMIN_NOTIFY_EMAIL is unset`);
   }
   return out;
+}
+
+/** "Registration confirmed" email to the customer, sent when admin marks the registration Verified. */
+export function buildStatusChangeEmail(row) {
+  const st = CUSTOMER_REGISTRATION_STATUS.verified;
+  const firstName = oneLine(row.full_name, 100).split(" ")[0] || "there";
+  const dateText = row.date_was_typed ? `${day(row.batch_date)} (date you entered)` : (row.batch_label || day(row.batch_date));
+  const rows = [
+    ["Reference number", row.reference],
+    ["Event", row.event_name],
+    ["Package", row.price_option_label || row.price_option],
+    ["Date", dateText],
+    ["Pickup point", row.pickup_point],
+    ["Status", st.label],
+  ];
+  const subject = oneLine(`Registration confirmed – ${row.reference} – ${row.event_name}`, 200);
+  const tr = (k, v) => `
+        <tr>
+          <td style="padding:10px 12px;border-bottom:1px solid #e7f1ec;color:#5b7268;font-size:14px;width:38%;vertical-align:top;">${escapeHtml(k)}</td>
+          <td style="padding:10px 12px;border-bottom:1px solid #e7f1ec;color:#103528;font-size:14px;font-weight:${k === "Reference number" || k === "Status" ? 800 : 600};vertical-align:top;word-break:break-word;">${escapeHtml(v)}</td>
+        </tr>`;
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(subject)}</title></head>
+<body style="margin:0;padding:0;background:#eef8f3;font-family:Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef8f3;padding:16px 8px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #dcefe5;">
+        <tr><td style="background:#0a6a47;background-image:linear-gradient(135deg,#09532f,#1a9b65);padding:26px 22px;text-align:center;">
+          <div style="color:#ffffff;font-size:24px;font-weight:800;">Gadvede Trekkers</div>
+          <div style="color:#c9f2dc;font-size:14px;margin-top:6px;">Registration confirmed</div>
+        </td></tr>
+        <tr><td style="padding:24px 22px 8px;">
+          <p style="margin:0 0 10px;color:#103528;font-size:17px;font-weight:700;">Hi ${escapeHtml(firstName)},</p>
+          <p style="margin:0 0 16px;color:#3b5248;font-size:15px;line-height:1.55;">Good news! ${escapeHtml(st.message)} See you on <strong>${escapeHtml(row.event_name)}</strong>.</p>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #dcefe5;border-radius:12px;border-collapse:separate;overflow:hidden;">${rows.map(([k, v]) => tr(k, v)).join("")}
+          </table>
+          <p style="margin:16px 0 14px;color:#3b5248;font-size:14px;line-height:1.55;">You can check your registration status anytime with your reference number and mobile number or email: <a href="${STATUS_PAGE_URL}" style="color:#0a6a47;font-weight:700;">${escapeHtml(STATUS_PAGE_URL.replace(/^https?:\/\//, ""))}</a></p>
+          <p style="margin:0 0 18px;color:#3b5248;font-size:14px;line-height:1.55;">Questions? WhatsApp or call us on <a href="${WHATSAPP_LINK}" style="color:#0a6a47;font-weight:700;">${WHATSAPP_DISPLAY}</a> and mention your reference number.</p>
+        </td></tr>
+        <tr><td style="background:#f6fbf8;border-top:1px solid #e7f1ec;padding:14px 22px;text-align:center;color:#7b8f86;font-size:12px;line-height:1.5;">
+          Gadvede Trekkers · Pune, Maharashtra · <a href="${SITE_URL}" style="color:#0a6a47;">www.gadvede.com</a>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+  const text = [
+    `Hi ${oneLine(firstName)},`,
+    "",
+    `Good news! ${st.message}`,
+    "",
+    ...rows.map(([k, v]) => `${k}: ${oneLine(v, 300)}`),
+    "",
+    `Check your registration status anytime: ${STATUS_PAGE_URL}`,
+    `Questions? WhatsApp or call ${WHATSAPP_DISPLAY} (${WHATSAPP_LINK}) and mention your reference number.`,
+    "",
+    "Gadvede Trekkers",
+    SITE_URL,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+/**
+ * Sends the "Registration confirmed" email to the customer. Never throws.
+ * Returns { customer: "sent"|"skipped"|"failed"|"no_email" }.
+ */
+export async function sendStatusChangeEmail(row, { env = process.env, transporter, log = console.warn, profile = null } = {}) {
+  const ref = oneLine(row?.reference, 40);
+  if (row?.status !== "verified") return { customer: "skipped" };
+  if (!isConfigured(env)) {
+    log(`payment-registration confirmed email skipped (${ref}): mailer not configured — set ${missingMailerVars(env).join(" and ")} on the backend (Render → Environment)`);
+    return { customer: "skipped" };
+  }
+  const to = String(row?.email || "").trim();
+  if (!EMAIL_RE.test(to)) return { customer: "no_email" };
+  try {
+    const tx = transporter || createTransporter();
+    const { from, replyTo } = mailerContext(env, tx, profile);
+    const mail = buildStatusChangeEmail(row);
+    await tx.sendMail({ from, to, ...(replyTo ? { replyTo } : {}), subject: mail.subject, html: mail.html, text: mail.text });
+    return { customer: "sent" };
+  } catch (e) {
+    log(`payment-registration confirmed email failed (${ref}): ${e?.code || e?.responseCode || "send error"}`);
+    return { customer: "failed" };
+  }
 }

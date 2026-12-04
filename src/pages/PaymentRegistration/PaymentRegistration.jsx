@@ -303,7 +303,16 @@ export default function PaymentRegistration() {
               <div><dt>Amount paid</dt><dd>{inr(result.amountPaid)}</dd></div>
               <div><dt>Status</dt><dd><span className="preg-badge">Pending verification</span></dd></div>
             </dl>
-            <p className="preg-muted">We are emailing a copy to <strong>{result.email}</strong> (check Spam / Promotions if you don't see it in a few minutes).</p>
+            {result.emailConfigured === false ? (
+              <p className="preg-muted">We could not send an email copy right now. Please save your reference number — you can check your status anytime on the status page below.</p>
+            ) : (
+              <p className="preg-muted">We are emailing a copy to <strong>{result.email}</strong> (check Spam / Promotions if you don't see it in a few minutes).</p>
+            )}
+            <p className="preg-muted">
+              The status above is from when you submitted. To see the latest status after we verify your payment,{" "}
+              <Link className="preg-status-link" to={`/registration-status?ref=${encodeURIComponent(result.reference)}`}>check your registration status</Link>{" "}
+              with your reference number and mobile number or email.
+            </p>
             <p className="preg-muted">Please keep this reference number. For any query, WhatsApp or call us on <a href={`tel:+91${queryNumber()}`}>{queryNumberDisplay()}</a>.</p>
             <div className="preg-actions">
               <a className="preg-btn preg-btn--wa" href={waUrl(waMessage)} target="_blank" rel="noopener noreferrer">WhatsApp {queryNumberDisplay()}</a>

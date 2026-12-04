@@ -86,6 +86,7 @@ function Footer() {
             <ul className="list-unstyled">
               <li><Link className="footer-link" to="/contact">Contact</Link></li>
               <li><Link className="footer-link" to="/register">Paid by bank / UPI? Register</Link></li>
+              <li><Link className="footer-link" to="/registration-status">Check registration status</Link></li>
               {PAGE_LINKS.filter((l) => published(l.key)).map((l) => (
                 <li key={l.key}><Link className="footer-link" to={l.to}>{l.label}</Link></li>
               ))}
