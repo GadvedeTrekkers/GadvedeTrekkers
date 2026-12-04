@@ -12,6 +12,7 @@ Disallow: /leader-training
 Disallow: /qa/
 Disallow: /register
 Disallow: /payment-registration
+Disallow: /registration-status
 Disallow: /ticket
 Disallow: /book
 Disallow: /booking/
