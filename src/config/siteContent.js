@@ -6,7 +6,7 @@
  * there is deliberately NO built-in fallback copy. Only the WhatsApp number has a default (whatsappSetting.js).
  */
 import { useSyncExternalStore } from "react";
-import { isFilled } from "../../shared/siteContent.js";
+import { contentWithFallbacks, isFilled } from "../../shared/siteContent.js";
 
 let state = { loaded: false, content: {}, profile: null };
 const listeners = new Set();
@@ -51,4 +51,13 @@ export function useSiteContent(key) {
 /** { loaded, content, profile } */
 export function useSiteData() {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
+}
+
+/**
+ * Published content for `key`, with empty fields filled from the schema `fallback` (UI audit t151u: menu labels and
+ * home section headings stay editable in Admin → Site Content but keep their existing wording until changed).
+ */
+export function useSiteContentWithFallbacks(key) {
+  const s = useSyncExternalStore(subscribe, snapshot, snapshot);
+  return contentWithFallbacks(key, s.content[key]);
 }

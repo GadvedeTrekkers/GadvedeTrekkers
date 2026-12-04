@@ -8,6 +8,7 @@ import PaidRegisterLink from "../../components/PaidRegisterLink";
 import { buildBookingWhatsAppUrl } from "../../config/bookingConfig";
 import { useSiteContent } from "../../config/siteContent";
 import { productService } from "../../services/product.service";
+import { downloadItineraryPdf, itineraryFileName } from "../../utils/itineraryPdf";
 import { useSeo } from "../../seo/useSeo";
 import { realRating } from "../../utils/rating";
 import { trackViewItem } from "../../analytics/tracking";
@@ -113,88 +114,40 @@ function TourDetails() {
 
   const rating = realRating(tour);
 
-  const downloadItinerary = () => {
+  // "Download PDF": saves a real PDF file (never the browser print window). Pratik t144u.
+  // `d` carries the parsed page data (it only exists once the tour has loaded; see `pdfData` below).
+  const downloadItinerary = (d = {}) => {
     if (!tour) return;
-    const css = `body{font-family:Arial,sans-serif;max-width:820px;margin:0 auto;padding:32px;color:#1a1a1a}
-      h1{color:#0a6a47;font-size:2rem;margin-bottom:4px}
-      h2{color:#0a6a47;margin-top:28px;font-size:0.95rem;text-transform:uppercase;letter-spacing:.08em;border-bottom:2px solid #d5f6e4;padding-bottom:6px}
-      h3{color:#065f46;font-size:.88rem;margin-top:16px;margin-bottom:4px}
-      hr{border:none;border-top:2px solid #d5f6e4;margin:20px 0}
-      ul{padding-left:20px;line-height:2}
-      .stats{display:flex;flex-wrap:wrap;gap:0;border:1px solid #d5f6e4;border-radius:8px;margin:12px 0 20px;overflow:hidden}
-      .stat{padding:10px 18px;font-size:.9rem;border-right:1px solid #d5f6e4;font-weight:600}
-      .stat span{display:block;font-size:.72rem;color:#6b7280;font-weight:400}
-      .day-title{background:#d5f6e4;border-left:5px solid #0a8456;padding:10px 14px;font-weight:800;border-radius:8px;margin-bottom:6px;font-size:.9rem}
-      .event{display:grid;grid-template-columns:140px 1fr;gap:16px;padding:6px 4px;border-bottom:1px solid #eef4f0;font-size:.88rem}
-      .event-time{color:#0a6a47;font-weight:700}
-      .highlight-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;list-style:none;padding-left:0}
-      .highlight-grid li{background:#f0fdf4;border:1px solid #d5f6e4;border-radius:6px;padding:8px 12px;font-size:.86rem}
-      .brief-row{display:grid;grid-template-columns:120px 1fr;gap:16px;padding:10px 0;border-bottom:1px solid #eef4f0}
-      .brief-day{font-weight:800;color:#0a6a47}
-      .inc-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}
-      .carry-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px 16px;list-style:none;padding-left:0}
-      .carry-grid li{background:#f6fbf8;border:1px solid #e3efe8;border-radius:6px;padding:6px 10px;font-size:.84rem}
-      .price-row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eef4f0}
-      .price-label{font-weight:700}
-      .price-val{color:#0a6a47;font-weight:900}
-      .date-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eef4f0}
-      .info-row{padding:10px 0;border-bottom:1px solid #eef4f0}
-      .info-title{font-weight:800;color:#0f3b2b;margin-bottom:4px}
-      .offer{background:#f0fdf4;border:1px solid #d5f6e4;border-radius:8px;padding:10px 14px;margin-bottom:8px}
-      .offer-code{font-weight:900;letter-spacing:1px;color:#065f46}
-      .faq-q{font-weight:800;color:#103528;margin-bottom:4px}
-      .faq-a{color:#385145;line-height:1.7;margin-bottom:12px}
-      @media print{body{padding:16px}.highlight-grid,.inc-grid,.carry-grid{break-inside:avoid}}`;
-
-    const overviewHtml = String(tour.overview || "").split("\n\n").filter(Boolean).map((b) => `<p style="line-height:1.75;color:#374151">${b}</p>`).join("");
-    const highlightItems = highlights.map((h) => `<li><strong style="color:#065f46">${h.title}</strong>${h.desc ? ` — ${h.desc}` : ""}</li>`).join("");
-    const briefRows = briefItinerary.map((item) => `<div class="brief-row"><div class="brief-day">${item.day}</div><div>${item.summary}</div></div>`).join("");
-    const pricingRows = pricingOptions.map((item) => `<div class="price-row"><div class="price-label">${item.label}<br><span style="font-weight:400;color:#5f7168;font-size:.85rem">${item.desc}</span></div><div class="price-val">₹${item.price}</div></div>`).join("");
-    const addOnRows = addOns.map((item) => `<div class="price-row"><div class="price-label">${item.label}</div><div class="price-val">₹${item.price}</div></div>`).join("");
-    const itineraryRows = itineraryDays.map((day) =>
-      `<div style="margin-bottom:18px"><div class="day-title">${day.day}</div>${day.events.map((ev) => `<div class="event"><div class="event-time">${ev.time || "Plan"}</div><div>${ev.description}</div></div>`).join("")}</div>`
-    ).join("");
-    const incList = included.map((i) => `<li>✅ ${i}</li>`).join("");
-    const excList = excluded.map((i) => `<li>❌ ${i}</li>`).join("");
-    const carryList = carryItems.map((i) => `<li>${i}</li>`).join("");
-    const offerItems = (offers.length > 0 && tour.discountEnabled !== false) ? offers.map((o) => `<div class="offer"><span class="offer-code">${o.code}</span> &nbsp; <span style="color:#374151">${o.desc}</span></div>`).join("") : "";
-    const travelRows = travelInfo.map((item) => `<div class="info-row"><div class="info-title">${item.title}</div><div style="color:#3a5246;line-height:1.65">${item.desc}</div></div>`).join("");
-    const payRows = paymentDetails.map((item) => `<div class="price-row"><div class="price-label">${item.label}</div><div style="color:#103528;font-weight:800">${item.value}</div></div>`).join("");
-    const cancelItems = cancellationPolicy.map((i) => `<li>${i}</li>`).join("");
-    const policyItems = policyNotes.map((i) => `<li>${i}</li>`).join("");
-    const faqItems = faqs.map((f) => `<div class="faq-q">${f.question}</div><div class="faq-a">${f.answer}</div>`).join("");
-    const delhiRows = delhiDates.map((d) => `<div class="date-row"><strong>${d.month}</strong><span>${d.dates}</span></div>`).join("");
-    const hometownRows = hometownDates.map((d) => `<div class="date-row"><strong>${d.month}</strong><span>${d.dates}</span></div>`).join("");
-
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${tour.name} — Full Details</title><style>${css}</style></head><body>
-      <p style="color:#6b7280;font-size:.8rem;margin-bottom:4px">Gadvede Trekkers &nbsp;·&nbsp; gadvedetrekkers.com</p>
-      <h1>${tour.name}</h1>
-      ${tour.subtitle ? `<p style="color:#4b5563;font-size:1rem;margin-top:4px">${tour.subtitle}</p>` : ""}
-      <div class="stats">
-        ${tour.duration ? `<div class="stat"><span>Duration</span>${tour.duration}</div>` : ""}
-        ${tour.state || tour.destinationLine ? `<div class="stat"><span>Destination</span>${tour.state || tour.destinationLine}</div>` : ""}
-        ${tour.price ? `<div class="stat"><span>Starting Price</span>₹${tour.price}</div>` : ""}
-        ${rating ? `<div class="stat"><span>Rating</span>★ ${rating.label}</div>` : ""}
-      </div>
-      <hr>
-      ${overviewHtml ? `<h2>About</h2>${overviewHtml}` : ""}
-      ${highlightItems ? `<h2>Key Highlights</h2><ul class="highlight-grid">${highlightItems}</ul>` : ""}
-      ${briefRows ? `<h2>Brief Itinerary</h2>${briefRows}` : ""}
-      ${(pricingRows || addOnRows) ? `<hr><h2>Pricing & Add-ons</h2>${pricingRows}${addOnRows ? `<h3>Add-ons</h3>${addOnRows}` : ""}${tour.bookingNote ? `<p style="color:#b45309;font-weight:700;margin-top:10px">${tour.bookingNote}</p>` : ""}` : ""}
-      ${(delhiRows || hometownRows) ? `<hr><h2>Group Departure Dates</h2><div class="inc-grid"><div><h3>From Delhi</h3>${delhiRows}</div><div><h3>From Mumbai / Pune</h3>${hometownRows}</div></div>` : ""}
-      ${itineraryRows ? `<hr><h2>Detailed Itinerary</h2>${itineraryRows}` : ""}
-      ${(incList || excList) ? `<hr><h2>Inclusions & Exclusions</h2><div class="inc-grid"><div><h3>Included</h3><ul>${incList}</ul></div><div><h3>Not Included</h3><ul>${excList}</ul></div></div>` : ""}
-      ${offerItems ? `<hr><h2>Offers & Discount Codes</h2>${offerItems}` : ""}
-      ${carryList ? `<hr><h2>Things to Carry</h2><ul class="carry-grid">${carryList}</ul>` : ""}
-      ${travelRows ? `<hr><h2>Travel Information</h2>${travelRows}` : ""}
-      ${payRows ? `<hr><h2>Payment Details</h2>${payRows}` : ""}
-      ${cancelItems ? `<hr><h2>Cancellation & Refund Policy</h2><ul>${cancelItems}</ul>` : ""}
-      ${policyItems ? `<h2>Tour Policy</h2><ul>${policyItems}</ul>` : ""}
-      ${faqItems ? `<hr><h2>FAQ</h2>${faqItems}` : ""}
-      <hr><p style="color:#888;font-size:0.78rem;margin-top:24px">Generated by Gadvede Trekkers · gadvedetrekkers.com · Printed on ${new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}</p>
-      <script>window.onload=()=>{window.print()}</script></body></html>`;
-    const win = window.open("", "_blank");
-    if (win) { win.document.write(html); win.document.close(); }
+    const { highlights = [], briefItinerary = [], delhiDates = [], hometownDates = [], pricingOptions = [], addOns = [], included = [], excluded = [], offers = [], itineraryDays = [], carryItems = [], travelInfo = [], paymentDetails = [], cancellationPolicy = [], policyNotes = [], faqs = [] } = d;
+    const model = {
+      title: tour.name,
+      kicker: tour.subtitle || "",
+      subtitle: [tour.state || tour.destinationLine, tour.duration].filter(Boolean).join("  |  "),
+      stats: [
+        { label: "Duration", value: tour.duration },
+        { label: "Destination", value: tour.state || tour.destinationLine },
+        { label: "Starting price", value: tour.price ? `₹${tour.price}` : "" },
+        { label: "Rating", value: rating ? rating.label : "" },
+      ],
+      sections: [
+        { heading: "About", paragraphs: String(tour.overview || "").split("\n\n").filter(Boolean) },
+        { heading: "Key Highlights", bullets: highlights.map((h) => (h.desc ? `${h.title} - ${h.desc}` : h.title)) },
+        { heading: "Brief Itinerary", pairs: briefItinerary.map((i) => ({ label: i.day, value: i.summary })) },
+        { heading: "Pricing & Add-ons", pairs: [...pricingOptions.map((i) => ({ label: i.label, value: `₹${i.price}${i.desc ? ` - ${i.desc}` : ""}` })), ...addOns.map((i) => ({ label: `Add-on: ${i.label}`, value: `₹${i.price}` }))], paragraphs: tour.bookingNote ? [tour.bookingNote] : [] },
+        { heading: "Group Departure Dates", pairs: [...delhiDates.map((i) => ({ label: `Delhi - ${i.month}`, value: i.dates })), ...hometownDates.map((i) => ({ label: `Mumbai/Pune - ${i.month}`, value: i.dates }))] },
+        { heading: "Detailed Itinerary", days: itineraryDays.map((day) => ({ title: day.day, rows: day.events.map((ev) => ({ time: ev.time || "Plan", text: ev.description })) })) },
+        { heading: "Inclusions & Exclusions", columns: [{ heading: "Included", bullets: included }, { heading: "Not included", bullets: excluded }].filter((c) => c.bullets.length) },
+        { heading: "Offers & Discount Codes", bullets: tour.discountEnabled === false ? [] : offers.map((o) => `${o.code} - ${o.desc}`) },
+        { heading: "Things to Carry", bullets: carryItems },
+        { heading: "Travel Information", pairs: travelInfo.map((i) => ({ label: i.title, value: i.desc })) },
+        { heading: "Payment Details", pairs: paymentDetails.map((i) => ({ label: i.label, value: i.value })) },
+        { heading: "Cancellation & Refund Policy", bullets: cancellationPolicy },
+        { heading: "Tour Policy", bullets: policyNotes },
+        { heading: "FAQ", paragraphs: faqs.flatMap((f) => [`Q. ${f.question}`, f.answer]) },
+      ],
+    };
+    downloadItineraryPdf(model, { filename: itineraryFileName(tour.slug || tour.name) })
+      .catch(() => window.alert("Sorry, the PDF could not be created. Please try again or message us on WhatsApp."));
   };
 
   useEffect(() => {
@@ -263,6 +216,7 @@ function TourDetails() {
   const policyNotes = parseLineItems(tour.policyNotes);
   const faqs = parseRowObjects(tour.faq, ["question", "answer"]);
   const filters = String(tour.filters || "").split("|").map((item) => item.trim()).filter(Boolean);
+  const pdfData = { highlights, briefItinerary, delhiDates, hometownDates, pricingOptions, addOns, included, excluded, offers, itineraryDays, carryItems, travelInfo, paymentDetails, cancellationPolicy, policyNotes, faqs };
   const gstAmount = Math.round((Number(tour.price || 0) * Number(tour.taxPercent || 0)) / 100);
 
   return (
@@ -313,8 +267,8 @@ function TourDetails() {
 
             <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: 18 }}>
               <BookingCTA trek={tour} className="btn" style={{ background: "#13a567", color: "#fff", borderRadius: 12, padding: "14px 24px", fontWeight: 800 }} label={`Book on WhatsApp — ₹${tour.price}`} />
-              <button onClick={downloadItinerary} className="btn" style={{ background: "rgba(255,255,255,0.12)", color: "#fff", border: "1px solid rgba(255,255,255,0.25)", borderRadius: 12, padding: "14px 24px", fontWeight: 700, cursor: "pointer" }}>
-                Itinerary
+              <button onClick={() => downloadItinerary(pdfData)} className="btn" style={{ background: "rgba(255,255,255,0.12)", color: "#fff", border: "1px solid rgba(255,255,255,0.25)", borderRadius: 12, padding: "14px 24px", fontWeight: 700, cursor: "pointer" }}>
+                Download PDF
               </button>
               {tour.itineraryPdfUrl && (
                 <a href={tour.itineraryPdfUrl} target="_blank" rel="noopener noreferrer" download className="btn" style={{ background: "rgba(255,255,255,0.12)", color: "#fff", border: "1px solid rgba(255,255,255,0.25)", borderRadius: 12, padding: "14px 24px", fontWeight: 700 }}>
@@ -498,8 +452,8 @@ function TourDetails() {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 10 }}>
                 <h2 style={{ ...sectionTitleStyle, marginBottom: 0 }}>Detailed Itinerary</h2>
                 {itineraryDays.length > 0 && (
-                  <button onClick={downloadItinerary} style={{ background: "linear-gradient(135deg,#065f46,#047857)", color: "#fff", border: "none", borderRadius: 8, padding: "8px 18px", fontWeight: 700, fontSize: "0.82rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-                    Itinerary
+                  <button onClick={() => downloadItinerary(pdfData)} style={{ background: "linear-gradient(135deg,#065f46,#047857)", color: "#fff", border: "none", borderRadius: 8, padding: "8px 18px", fontWeight: 700, fontSize: "0.82rem", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
+                    Download PDF
                   </button>
                 )}
               </div>

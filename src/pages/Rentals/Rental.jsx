@@ -7,12 +7,13 @@ import { buildBookingWhatsAppUrl } from "../../config/bookingConfig";
 import { rentalPath } from "../../utils/rentalLookup";
 import { realRating } from "../../utils/rating";
 import { useSiteContent } from "../../config/siteContent";
+import { Icon } from "../../components/icons";
 
 /** "⭐ 4.7 (98 reviews)" only when the item has real ratings. */
 function RatingLine({ item }) {
   const rating = realRating(item);
   if (!rating) return null;
-  return <p style={{ fontSize: "0.78rem", color: "#6b7280", marginBottom: 10 }}>⭐ {rating.label}</p>;
+  return <p style={{ fontSize: "0.78rem", color: "#6b7280", marginBottom: 10 }}><Icon name="star" size={13} style={{ color: "#f59e0b" }} /> {rating.label}</p>;
 }
 
 /* The page lists only published rentals synced from the API (gt_rentals). The old hard-coded
@@ -63,7 +64,7 @@ export default function Rental() {
             <span style={{ color: "#fff" }}>Rent Gear</span>
           </nav>
           <span style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", borderRadius: 999, padding: "5px 18px", fontSize: "0.78rem", fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", display: "inline-block", marginBottom: 16 }}>
-            🏕 Tent &amp; Gear Rentals
+            <Icon name="tent" size={14} style={{ marginRight: 6, verticalAlign: "-2px" }} />Tent &amp; Gear Rentals
           </span>
           <h1 style={{ fontSize: "clamp(1.8rem,4vw,2.6rem)", fontWeight: 900, marginBottom: 12, lineHeight: 1.2 }}>
             Rent Camping &amp; Trekking Gear
@@ -140,7 +141,7 @@ export default function Rental() {
               {/* Body */}
               <div style={{ padding: "16px 18px 20px" }}>
                 <h5 style={{ fontWeight: 700, fontSize: "0.95rem", color: "#111827", marginBottom: 4 }}>{item.name}</h5>
-                <p style={{ fontSize: "0.78rem", color: "#6b7280", marginBottom: 6 }}>📍 {item.location}</p>
+                <p style={{ fontSize: "0.78rem", color: "#6b7280", marginBottom: 6 }}><Icon name="pin" size={14} /> {item.location}</p>
                 <RatingLine item={item} />
                 <p style={{ fontSize: "0.83rem", color: "#374151", lineHeight: 1.55, marginBottom: 14 }}>{item.description}</p>
 
@@ -219,7 +220,7 @@ export default function Rental() {
               { step: "4", icon: "🏕", title: "Enjoy Your Adventure", desc: "Use the gear responsibly. Return it in the same condition for a full deposit refund." },
             ].map((s) => (
               <div key={s.step} style={{ background: "#fff", borderRadius: 16, padding: "24px", border: "1px solid #bbf7d0", textAlign: "center" }}>
-                <div style={{ fontSize: 36, marginBottom: 10 }}>{s.icon}</div>
+                <div style={{ fontSize: 36, marginBottom: 10, color: "#059669" }}><Icon emoji={s.icon} size={36} /></div>
                 <div style={{ width: 28, height: 28, background: "#059669", color: "#fff", borderRadius: "50%", fontWeight: 800, fontSize: "0.85rem", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 10px" }}>{s.step}</div>
                 <h4 style={{ fontWeight: 700, color: "#064e3b", fontSize: "0.95rem", marginBottom: 6 }}>{s.title}</h4>
                 <p style={{ color: "#374151", fontSize: "0.84rem", lineHeight: 1.65, margin: 0 }}>{s.desc}</p>

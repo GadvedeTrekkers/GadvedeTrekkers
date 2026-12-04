@@ -1,3 +1,5 @@
+import { PIXEL_EVENT, isValidPixelId } from "./pixelEvents";
+
 /**
  * Analytics for the public site: Google Tag Manager (preferred), direct GA4 gtag (fallback) and Meta Pixel.
  *
@@ -24,7 +26,6 @@ const PIXEL_ID = String(env.VITE_META_PIXEL_ID || "").trim();
 
 const VALID_GTM = /^GTM-[A-Z0-9]{4,12}$/i;
 const VALID_GA = /^G-[A-Z0-9]{4,20}$/i;
-const VALID_PIXEL = /^\d{10,20}$/;
 
 const PRIVATE_PREFIXES = ["/admin", "/employee", "/leader-training", "/ticket", "/qa/"];
 const KEEP_QUERY = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "gclid", "fbclid"];
@@ -40,12 +41,14 @@ const ALLOWED_PARAMS = new Set([
 const ALLOWED_ITEM_KEYS = new Set(["item_id", "item_name", "item_category", "price", "quantity", "item_variant"]);
 
 const mode = () => (VALID_GTM.test(GTM_ID) ? "gtm" : VALID_GA.test(GA_ID) ? "gtag" : null);
-const pixelOn = () => VALID_PIXEL.test(PIXEL_ID);
+const pixelOn = () => isValidPixelId(PIXEL_ID);
 
 let googleReady = false;
 let pixelReady = false;
 let viewItemTimer = null;
 let viewItemSent = "";
+let lastPageViewPath = "";
+let lastPageViewAt = 0;
 
 function isPrivatePath(pathname = "") {
   const p = String(pathname || "/").toLowerCase();
@@ -190,14 +193,6 @@ function pushGoogle(name, params) {
   window.gtag("event", name, params);
 }
 
-/** GA4/GTM event name → Meta standard event. */
-const PIXEL_EVENT = {
-  view_item: "ViewContent",
-  enquiry_submit: "Lead",
-  whatsapp_click: "Contact",
-  phone_click: "Contact",
-};
-
 function pushPixel(name, params) {
   const pixelName = PIXEL_EVENT[name];
   if (!pixelName || !pixelOn()) return;
@@ -239,7 +234,13 @@ export function trackPageView(pathname = window.location.pathname) {
   }
   if (pixelOn()) {
     initPixel();
-    window.fbq("track", "PageView");
+    // Dedupe only a rapid repeat of the same path (React StrictMode remounts in dev).
+    // A later visit to the same route, or a different route, still sends PageView.
+    const now = Date.now();
+    const duplicate = lastPageViewPath === pathname && now - lastPageViewAt < 500;
+    lastPageViewPath = pathname;
+    lastPageViewAt = now;
+    if (!duplicate) window.fbq("track", "PageView");
   }
 }
 

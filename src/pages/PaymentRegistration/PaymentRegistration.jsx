@@ -13,12 +13,13 @@ import {
   datesForOption,
   normalizeIndianMobile,
 } from "../../../shared/registrationOptions.js";
+import { isPerUnitStay, stayTotal, stayUnitNoun, pricingUnitOf, MAX_STAY_UNITS } from "../../../shared/stayTypes.js";
 import "./PaymentRegistration.css";
 
 /**
  * /register — "Already paid by bank transfer / UPI? Register here" (Pratik, t81u).
  * Event, package/departure, date and pickup come from GET /api/payment-registrations/events (the same DB data the
- * trip pages use). Price per person comes from the chosen package; total = price × participants (read-only).
+ * trip pages use). Total = price × participants for per-person options, or price × units for per-tent / per-room / per-unit stays (t145u).
  * The server re-checks everything and recomputes the price. Submissions are saved as "pending verification".
  */
 /* The admin WhatsApp setting (t129u); its default lives in config/whatsappSetting.js. */
@@ -34,7 +35,7 @@ const INITIAL = {
   eventSlug: "", priceOption: "", dateValue: "", otherDate: "", pickupPoint: "",
   fullName: "", mobile: "", whatsappSameAsMobile: true, whatsapp: "", email: "", age: "", gender: "", city: "",
   emergencyName: "", emergencyPhone: "", medicalConditions: "",
-  participantsCount: 1, participants: [],
+  participantsCount: 1, unitsCount: 1, participants: [],
   amountPaid: "", amountTouched: false, paymentDate: todayIst(), paymentMode: "UPI", utr: "", notes: "",
   consent: false, website: "",
 };
@@ -57,6 +58,10 @@ function validateClient(f, { selectedOption, screenshot }) {
   if (selectedOption && !f.dateValue) e.dateValue = "Please choose the trip date.";
   if (f.dateValue === OTHER_DATE && !f.otherDate) e.otherDate = "Enter the trip date you booked.";
   if (selectedOption && !f.pickupPoint) e.pickupPoint = "Please choose your pickup point.";
+  if (selectedOption && isPerUnitStay(selectedOption.pricingUnit)) {
+    const n = Number(f.unitsCount);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_STAY_UNITS) e.unitsCount = `Enter the number of ${stayUnitNoun(selectedOption.pricingUnit, 2)} (1–${MAX_STAY_UNITS}).`;
+  }
   if (f.fullName.trim().length < 2) e.fullName = "Enter your full name.";
   const mobile = normalizeIndianMobile(f.mobile);
   if (!INDIAN_MOBILE_RE.test(mobile)) e.mobile = "Enter a valid 10-digit mobile number.";
@@ -119,11 +124,11 @@ export default function PaymentRegistration() {
   };
   useEffect(loadEvents, []);
 
-  // Pre-select ?event=<slug> (link from a trip page).
+  // Pre-select ?event=<slug> (link from a trip page). ?date=YYYY-MM-DD pre-fills Other date.
   useEffect(() => {
     const slug = searchParams.get("event");
     if (!events || !slug || form.eventSlug) return;
-    if (events.some((e) => e.slug === slug)) chooseEvent(slug);
+    if (events.some((e) => e.slug === slug)) chooseEvent(slug, searchParams.get("option") || "", searchParams.get("date") || "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [events]);
 
@@ -132,7 +137,14 @@ export default function PaymentRegistration() {
   const dateChoices = event && selectedOption ? datesForOption(event, selectedOption.key) : [];
   const pickupChoices = event && selectedOption ? event.pickupsByOption[selectedOption.key] || [] : [];
   const pricePerPerson = selectedOption?.price || 0;
-  const total = pricePerPerson * form.participantsCount;
+  const optionUnit = pricingUnitOf(selectedOption?.pricingUnit);
+  const optionIsUnit = selectedOption ? isPerUnitStay(optionUnit) : false;
+  const total = selectedOption
+    ? (stayTotal({ price: pricePerPerson, pricingUnit: optionUnit, unitsCount: form.unitsCount, participantsCount: form.participantsCount }) || 0)
+    : 0;
+  const qty = optionIsUnit ? form.unitsCount : form.participantsCount;
+  const qtyNoun = selectedOption ? stayUnitNoun(optionUnit, qty) : "people";
+  const perLabel = selectedOption?.perLabel || "/person";
 
   const grouped = useMemo(() => {
     const groups = new Map();
@@ -147,11 +159,23 @@ export default function PaymentRegistration() {
     clearErr(key);
   };
 
-  function chooseEvent(slug) {
+  function chooseEvent(slug, wantedOption = "", presetDate = "") {
     const next = events?.find((e) => e.slug === slug);
-    const onlyOption = next?.priceOptions.length === 1 ? next.priceOptions[0] : null;
-    setForm((f) => ({ ...f, eventSlug: slug, priceOption: onlyOption?.key || "", dateValue: "", otherDate: "", pickupPoint: onlyOption ? autoPickup(next, onlyOption.key) : "" }));
-    clearErr("eventSlug", "priceOption", "dateValue", "pickupPoint");
+    // ?option=<name> (e.g. the camping stay chosen on the trip page) pre-selects that option when it exists.
+    const onlyOption = (wantedOption && next?.priceOptions.find((o) => o.key.toLowerCase() === wantedOption.toLowerCase()))
+      || (next?.priceOptions.length === 1 ? next.priceOptions[0] : null);
+    // ?date=YYYY-MM-DD (e.g. an every-day camp date picked on the trip page) pre-fills "Other date".
+    const isoDate = /^\d{4}-\d{2}-\d{2}$/.test(String(presetDate || "").trim()) ? String(presetDate).trim() : "";
+    setForm((f) => ({
+      ...f,
+      eventSlug: slug,
+      priceOption: onlyOption?.key || "",
+      dateValue: isoDate ? OTHER_DATE : "",
+      otherDate: isoDate,
+      pickupPoint: onlyOption ? autoPickup(next, onlyOption.key) : "",
+      unitsCount: 1,
+    }));
+    clearErr("eventSlug", "priceOption", "dateValue", "otherDate", "pickupPoint");
   }
   function autoPickup(ev, key) {
     const list = ev?.pickupsByOption[key] || [];
@@ -160,7 +184,7 @@ export default function PaymentRegistration() {
   function chooseOption(key) {
     setForm((f) => {
       const stillValid = event && datesForOption(event, key).some((d) => d.value === f.dateValue);
-      return { ...f, priceOption: key, dateValue: stillValid || f.dateValue === OTHER_DATE ? f.dateValue : "", pickupPoint: autoPickup(event, key) };
+      return { ...f, priceOption: key, dateValue: stillValid || f.dateValue === OTHER_DATE ? f.dateValue : "", pickupPoint: autoPickup(event, key), unitsCount: 1 };
     });
     clearErr("priceOption", "pickupPoint");
   }
@@ -171,6 +195,11 @@ export default function PaymentRegistration() {
       while (participants.length < count - 1) participants.push(emptyParticipant());
       return { ...f, participantsCount: count, participants };
     });
+  }
+  function setUnits(n) {
+    const count = Math.min(MAX_STAY_UNITS, Math.max(1, n));
+    setForm((f) => ({ ...f, unitsCount: count }));
+    setErrors((prev) => { const next = { ...prev }; delete next.unitsCount; return next; });
   }
   const setParticipant = (i, key) => (ev) => {
     const value = ev.target.value;
@@ -222,7 +251,7 @@ export default function PaymentRegistration() {
         whatsappSameAsMobile: form.whatsappSameAsMobile, whatsapp: form.whatsapp, email: form.email,
         age: Number(form.age), gender: form.gender, city: form.city, emergencyName: form.emergencyName,
         emergencyPhone: form.emergencyPhone, medicalConditions: form.medicalConditions,
-        participantsCount: form.participantsCount,
+        participantsCount: form.participantsCount, unitsCount: form.unitsCount,
         participants: form.participants.slice(0, form.participantsCount - 1).map((p) => ({ ...p, age: Number(p.age) })),
         amountPaid: form.amountPaid, paymentDate: form.paymentDate, paymentMode: form.paymentMode, utr: form.utr,
         screenshot: screenshot?.dataUrl || "", notes: form.notes, consent: form.consent === true,
@@ -270,11 +299,20 @@ export default function PaymentRegistration() {
               <div><dt>Date</dt><dd>{result.batchLabel?.startsWith("Other") ? result.batchDate : result.batchLabel}</dd></div>
               <div><dt>Package</dt><dd>{result.priceOptionLabel}</dd></div>
               <div><dt>Pickup</dt><dd>{result.pickupPoint}</dd></div>
-              <div><dt>Participants</dt><dd>{result.participantsCount} × {inr(result.pricePerPerson)} = {inr(result.totalAmount)}</dd></div>
+              <div><dt>{result.unitsCount ? stayUnitNoun(result.pricingUnit, result.unitsCount).replace(/^./, (c) => c.toUpperCase()) : "Participants"}</dt><dd>{result.unitsCount || result.participantsCount} × {inr(result.pricePerPerson)}{result.perLabel || ""} = {inr(result.totalAmount)}</dd></div>
               <div><dt>Amount paid</dt><dd>{inr(result.amountPaid)}</dd></div>
               <div><dt>Status</dt><dd><span className="preg-badge">Pending verification</span></dd></div>
             </dl>
-            <p className="preg-muted">We are emailing a copy to <strong>{result.email}</strong> (check Spam / Promotions if you don't see it in a few minutes).</p>
+            {result.emailConfigured === false ? (
+              <p className="preg-muted">We could not send an email copy right now. Please save your reference number — you can check your status anytime on the status page below.</p>
+            ) : (
+              <p className="preg-muted">We are emailing a copy to <strong>{result.email}</strong> (check Spam / Promotions if you don't see it in a few minutes).</p>
+            )}
+            <p className="preg-muted">
+              The status above is from when you submitted. To see the latest status after we verify your payment,{" "}
+              <Link className="preg-status-link" to={`/registration-status?ref=${encodeURIComponent(result.reference)}`}>check your registration status</Link>{" "}
+              with your reference number and mobile number or email.
+            </p>
             <p className="preg-muted">Please keep this reference number. For any query, WhatsApp or call us on <a href={`tel:+91${queryNumber()}`}>{queryNumberDisplay()}</a>.</p>
             <div className="preg-actions">
               <a className="preg-btn preg-btn--wa" href={waUrl(waMessage)} target="_blank" rel="noopener noreferrer">WhatsApp {queryNumberDisplay()}</a>
@@ -322,13 +360,13 @@ export default function PaymentRegistration() {
 
               {event ? (
                 <div className={`preg-field preg-field--full${errors.priceOption ? " preg-field--error" : ""}`}>
-                  <span className="preg-label">Package / departure<em aria-hidden="true"> *</em></span>
+                  <span className="preg-label">{event.optionKind === "stay" ? "Stay type" : "Package / departure"}<em aria-hidden="true"> *</em></span>
                   <div className="preg-options" role="radiogroup">
                     {event.priceOptions.map((o) => (
                       <label key={o.key} className={`preg-option${form.priceOption === o.key ? " preg-option--on" : ""}`}>
                         <input type="radio" name="priceOption" value={o.key} checked={form.priceOption === o.key} onChange={() => chooseOption(o.key)} />
                         <span className="preg-option-label">{o.label}</span>
-                        <strong>{inr(o.price)}<small>/person</small></strong>
+                        <strong>{inr(o.price)}<small>{o.perLabel || "/person"}</small></strong>
                       </label>
                     ))}
                   </div>
@@ -361,7 +399,7 @@ export default function PaymentRegistration() {
             </div>
             {selectedOption ? (
               <div className="preg-price-line">
-                <span>Price per person</span><strong data-testid="preg-ppp">{inr(pricePerPerson)}</strong>
+                <span>{optionIsUnit ? `Price ${perLabel}` : "Price per person"}</span><strong data-testid="preg-ppp">{inr(pricePerPerson)}</strong>
               </div>
             ) : null}
           </div>
@@ -411,9 +449,20 @@ export default function PaymentRegistration() {
           </div>
 
           <div className="preg-card">
-            <h2><span className="preg-step">3</span>Participants</h2>
+            <h2><span className="preg-step">3</span>Participants{optionIsUnit ? " & units" : ""}</h2>
+            {optionIsUnit ? (
+              <div className="preg-counter" data-testid="preg-units">
+                <span>Number of {stayUnitNoun(optionUnit, 2)}</span>
+                <div className="preg-stepper">
+                  <button type="button" aria-label={`Fewer ${stayUnitNoun(optionUnit, 2)}`} onClick={() => setUnits(form.unitsCount - 1)} disabled={form.unitsCount <= 1}>−</button>
+                  <output data-testid="preg-units-count">{form.unitsCount}</output>
+                  <button type="button" aria-label={`More ${stayUnitNoun(optionUnit, 2)}`} onClick={() => setUnits(form.unitsCount + 1)} disabled={form.unitsCount >= MAX_STAY_UNITS}>+</button>
+                </div>
+              </div>
+            ) : null}
+            {errors.unitsCount ? <small className="preg-error" role="alert">{errors.unitsCount}</small> : null}
             <div className="preg-counter">
-              <span>Total people (including you)</span>
+              <span>Total people (including you){optionIsUnit ? " — for names, not the total" : ""}</span>
               <div className="preg-stepper">
                 <button type="button" aria-label="Fewer participants" onClick={() => setCount(form.participantsCount - 1)} disabled={form.participantsCount <= 1}>−</button>
                 <output data-testid="preg-count">{form.participantsCount}</output>
@@ -449,7 +498,7 @@ export default function PaymentRegistration() {
             <div className="preg-total" aria-live="polite">
               <div>
                 <span>Total amount</span>
-                <small>{selectedOption ? `${form.participantsCount} × ${inr(pricePerPerson)}` : "Choose the event and package first"}</small>
+                <small>{selectedOption ? `${qty} ${qtyNoun} × ${inr(pricePerPerson)}${perLabel}` : "Choose the event and package first"}</small>
               </div>
               <strong data-testid="preg-total">{inr(total)}</strong>
             </div>

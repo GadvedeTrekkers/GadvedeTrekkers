@@ -57,6 +57,13 @@ VITE_ADMIN_API_KEY=<set-in-render-dashboard-never-commit>
 # Supabase Credentials (Same as backend)
 VITE_SUPABASE_URL=
 VITE_SUPABASE_ANON_KEY=
+
+# Analytics (build-time; Vite inlines these into the static bundle). Leave empty to disable.
+# Set on the Render static site "gadvede-frontend", then trigger a rebuild of that service.
+# Do not also add the Meta Pixel as a tag in GTM, or PageView will fire twice.
+VITE_META_PIXEL_ID=
+VITE_GTM_ID=
+VITE_GA_MEASUREMENT_ID=
 ```
 
 ---

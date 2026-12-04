@@ -3,6 +3,8 @@
    Shape: { id, trekSlug, trekName, date, label, whatsappGroupLink, createdAt }
 ─────────────────────────────────────────────────────────────── */
 
+import { safeSetLocalJson } from "../utils/safeStorage";
+
 const KEY = "gt_trek_dates";
 
 export function getAllTrekDates() {
@@ -33,12 +35,12 @@ export function saveTrekDate(entry) {
       createdAt: new Date().toISOString(),
     }];
   }
-  localStorage.setItem(KEY, JSON.stringify(updated));
+  return safeSetLocalJson(KEY, updated);
 }
 
 export function deleteTrekDate(id) {
   const all = getAllTrekDates();
-  localStorage.setItem(KEY, JSON.stringify(all.filter(d => d.id !== id)));
+  return safeSetLocalJson(KEY, all.filter(d => d.id !== id));
 }
 
 export function replaceTrekDates(trekSlug, trekName, entries = []) {
@@ -57,7 +59,7 @@ export function replaceTrekDates(trekSlug, trekName, entries = []) {
         createdAt: entry.createdAt || new Date().toISOString(),
       })),
   ];
-  localStorage.setItem(KEY, JSON.stringify(next));
+  return safeSetLocalJson(KEY, next);
 }
 
 /** Look up the WhatsApp group link for a specific trek + date combination */

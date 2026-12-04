@@ -123,7 +123,7 @@ export default function ManagePaymentRegistrations() {
         <span className="adm-count-badge">{counts.pending_verification || 0} pending</span>
       </div>
       <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 12px" }}>
-        Customers who paid directly by bank transfer / UPI fill <a href="/register" target="_blank" rel="noreferrer">/register</a>. Match the UTR and amount with the bank statement, then mark Verified or Rejected.
+        Customers who paid directly by bank transfer / UPI fill <a href="/register" target="_blank" rel="noreferrer">/register</a>. Match the UTR and amount with the bank statement, then mark Verified or Rejected. When you mark a registration <strong>Verified</strong>, the customer gets a "Registration confirmed" email (if email is set up) and sees <strong>Confirmed</strong> on <a href="/registration-status" target="_blank" rel="noreferrer">/registration-status</a>. New-registration alerts go to the email in Admin → Profile Setup (Transactions, else Booking confirmation, else support email).
       </p>
 
       <div style={s.tabs}>

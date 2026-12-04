@@ -199,6 +199,12 @@ export function productRowFromItem(storageKey, item) {
     is_featured: Boolean(item.isFeatured),
     is_active: item.active !== false,
     sort_order: Number(item.sortOrder || 999),
+    availability_mode: item.availabilityMode || item.availability_mode || "specific_dates",
+    available_from: safeDate(item.availableFrom || item.available_from),
+    available_until: safeDate(item.availableUntil || item.available_until),
+    daily_capacity: item.dailyCapacity === "" || item.dailyCapacity == null
+      ? (item.daily_capacity === "" || item.daily_capacity == null ? null : Number(item.daily_capacity))
+      : Number(item.dailyCapacity),
   };
 }
 
@@ -254,6 +260,10 @@ export function productItemFromRow(row) {
     sortOrder: row.sort_order,
     rating: row.rating ?? rawItem.rating ?? "",
     reviews: row.review_count ?? rawItem.reviews ?? "",
+    availabilityMode: row.availability_mode ?? rawItem.availabilityMode ?? "specific_dates",
+    availableFrom: row.available_from ?? rawItem.availableFrom ?? "",
+    availableUntil: row.available_until ?? rawItem.availableUntil ?? "",
+    dailyCapacity: row.daily_capacity ?? rawItem.dailyCapacity ?? "",
   };
 }
 

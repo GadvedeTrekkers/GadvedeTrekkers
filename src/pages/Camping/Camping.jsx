@@ -10,7 +10,9 @@ import { syncProductsFromApi } from "../../api/getAll";
 import BookingCTA from "../../components/BookingCTA";
 import { createWhatsAppInquiryUrl } from "../../utils/leadActions";
 import { upcomingLabels } from "../../utils/upcomingDate";
+import { dailyAvailabilityLabel, dailyDateRange } from "../../../shared/productAvailability.js";
 import { useSiteData } from "../../config/siteContent";
+import { Icon } from "../../components/icons";
 
 const TYPE_FILTERS = ["All", "Beach", "Lake", "Forest", "Mountain", "Hill", "Farm"];
 
@@ -238,14 +240,14 @@ export default function Camping() {
                     <h5 style={{ fontWeight: 700, fontSize: "0.98rem", color: "#111827", marginBottom: 4, lineHeight: 1.35 }}>
                       {site.shortName || site.name}
                     </h5>
-                    <p style={{ fontSize: "0.78rem", color: "#6b7280", marginBottom: 8 }}>📍 {site.location}</p>
+                    <p style={{ fontSize: "0.78rem", color: "#6b7280", marginBottom: 8 }}><Icon name="pin" size={14} /> {site.location}</p>
                     <p style={{ fontSize: "0.83rem", color: "#374151", lineHeight: 1.55, marginBottom: 12 }}>
                       {site.description || "Camping experience details will appear here once updated from admin."}
                     </p>
 
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
                       <span style={{ background: "#f0fdf4", color: "#166534", border: "1px solid #bbf7d0", borderRadius: 6, padding: "2px 10px", fontSize: "0.73rem", fontWeight: 600 }}>
-                        ⏱ {site.duration}
+                        <Icon name="clock" size={13} /> {site.duration}
                       </span>
                       {site.coupon ? (
                         <span style={{ background: "#fefce8", color: "#854d0e", border: "1px solid #fde047", borderRadius: 6, padding: "2px 10px", fontSize: "0.73rem", fontWeight: 600 }}>
@@ -267,9 +269,13 @@ export default function Camping() {
                       </span>
                     </div>
 
-                    {nextDates.length > 0 ? (
+                    {dailyAvailabilityLabel(site) ? (
+                      <p style={{ fontSize: "0.77rem", color: "#065f46", fontWeight: 600, marginBottom: 12 }}>
+                        <Icon name="calendar" size={14} /> {dailyAvailabilityLabel(site)}
+                      </p>
+                    ) : nextDates.length > 0 ? (
                       <p style={{ fontSize: "0.77rem", color: "#6b7280", marginBottom: 12 }}>
-                        📅 {nextDates.slice(0, 3).join(", ")}
+                        <Icon name="calendar" size={14} /> {nextDates.slice(0, 3).join(", ")}
                       </p>
                     ) : null}
 
@@ -285,17 +291,26 @@ export default function Camping() {
                       </div>
 
                       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                        <BookingCTA
-                          trek={{
-                            name: site.shortName || site.name,
-                            price: site.price,
-                            location: site.location,
-                            productType: "camping",
-                            nextDate: nextDates[0] || "",
-                          }}
-                          label="Book Now"
-                          style={{ background: "#059669", color: "#fff", padding: "8px 20px", borderRadius: 10, fontWeight: 700, fontSize: "0.83rem", textDecoration: "none", flex: 1, textAlign: "center", minHeight: 44 }}
-                        />
+                        {dailyDateRange(site) ? (
+                          <Link
+                            to={`/camping/${slug}#pick-date`}
+                            style={{ background: "#059669", color: "#fff", padding: "8px 20px", borderRadius: 10, fontWeight: 700, fontSize: "0.83rem", textDecoration: "none", flex: 1, textAlign: "center", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center" }}
+                          >
+                            Book Now
+                          </Link>
+                        ) : (
+                          <BookingCTA
+                            trek={{
+                              name: site.shortName || site.name,
+                              price: site.price,
+                              location: site.location,
+                              productType: "camping",
+                              nextDate: nextDates[0] || "",
+                            }}
+                            label="Book Now"
+                            style={{ background: "#059669", color: "#fff", padding: "8px 20px", borderRadius: 10, fontWeight: 700, fontSize: "0.83rem", textDecoration: "none", flex: 1, textAlign: "center", minHeight: 44 }}
+                          />
+                        )}
                         <Link
                           to={`/camping/${slug}`}
                           style={{ background: "#fff", color: "#059669", padding: "8px 20px", borderRadius: 10, fontWeight: 700, fontSize: "0.83rem", textDecoration: "none", border: "1px solid #059669", flex: 1, textAlign: "center" }}

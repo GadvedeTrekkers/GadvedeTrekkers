@@ -159,7 +159,7 @@ test("updating Vasota keeps Moderate, a decimal rating, and still posts", async 
   expect(dialogs).toEqual([]);
 });
 
-test("a native validation failure names the field and does not post", async ({ page }) => {
+test("an invalid WhatsApp link is rejected by JS validation and does not post", async ({ page }) => {
   await openVasotaEditor(page);
 
   let upserts = 0;
@@ -170,7 +170,26 @@ test("a native validation failure names the field and does not post", async ({ p
   await page.getByPlaceholder("https://chat.whatsapp.com/...").fill("not-a-url");
   await page.getByRole("button", { name: "Update" }).click();
 
-  await expect(page.getByText(/WhatsApp Group Link: .+/)).toBeVisible();
+  await expect(page.getByText("Please fix the highlighted form issues before saving.")).toBeVisible();
+  await expect(page.getByText("Batch 1: WhatsApp link should start with http:// or https://.").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Edit Treks" })).toBeVisible();
   expect(upserts).toBe(0);
+});
+
+test("a batch can be saved when the WhatsApp group link is left blank", async ({ page }) => {
+  await openVasotaEditor(page);
+
+  const upsert = page.waitForRequest((request) => (
+    request.method() === "POST" && request.url().includes("/api/products/admin/upsert")
+  ));
+
+  await page.getByPlaceholder("https://chat.whatsapp.com/...").fill("");
+  await page.getByRole("button", { name: "Update" }).click();
+
+  const request = await upsert;
+  const saved = request.postDataJSON()?.item;
+  const batches = JSON.parse(saved.trekDateBatches || "[]");
+  expect(batches.length).toBeGreaterThan(0);
+  expect(batches.every((row) => !String(row.whatsappGroupLink || "").trim())).toBeTruthy();
+  await expect(page.getByText("Treks updated successfully.")).toBeVisible();
 });

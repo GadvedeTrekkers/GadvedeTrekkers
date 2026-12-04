@@ -137,7 +137,7 @@ function VillaDetail({ villa, onClose }) {
                     cursor: "pointer", flexShrink: 0,
                   }}
                 >
-                  <img src={img} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  <img src={img} alt={`${villa.name} — photo ${i + 1}`} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                 </div>
               ))}
               <div

@@ -9,6 +9,7 @@ import {
 } from "../data/manaliTourDetails";
 import { replaceTourDates } from "../data/tourDatesStorage";
 import { CATALOG_HUBS, hubBySlug } from "../data/catalogHubs";
+import { safeSetSessionJson } from "../utils/safeStorage";
 
 const TOUR_REGION_HUB = {
   himachal: "himachal",
@@ -39,7 +40,7 @@ const FIELDS = [
   { key: "filters", label: "Bottom Filters / Tags", type: "textarea", col: 12, placeholder: "Weekend Trips | 5 to 8 Days | Group Tours" },
   { key: "imageGallery", label: "Tour Banner Images", type: "imageGallery", col: 12 },
   { key: "itineraryPdfUrl", label: "Itinerary PDF URL", placeholder: "/itineraries/tour-name.pdf or https://...", col: 12 },
-  { key: "tourDateBatches", label: "Tour Dates & WhatsApp Group Links", type: "trekDates", col: 12 },
+  { key: "tourDateBatches", label: "Tour Dates (WhatsApp group link optional)", type: "trekDates", col: 12 },
   {
     key: "overview", label: "Tour Overview", type: "textarea", col: 12,
     placeholder: "Add the full overview and attraction text here.",
@@ -228,7 +229,7 @@ function handleTourPersist(item) {
 
 function handlePreview(form) {
   const prepared = prepareTourForm(form);
-  sessionStorage.setItem("gt_tour_preview", JSON.stringify(prepared));
+  safeSetSessionJson("gt_tour_preview", prepared);
   window.open(`/tours/${prepared.slug}?preview=1`, "_blank");
 }
 

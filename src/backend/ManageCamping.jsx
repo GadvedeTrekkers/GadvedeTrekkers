@@ -1,5 +1,7 @@
 import ManagePage from "./ManagePage";
 import { CATALOG_HUBS, hubBySlug } from "../data/catalogHubs";
+import { safeSetSessionJson } from "../utils/safeStorage";
+import { AVAILABILITY_MODE_OPTIONS } from "../../shared/productAvailability.js";
 import {
   CAMPING_CARRY_OPTIONS,
   CAMPING_EXCLUDED_OPTIONS,
@@ -7,6 +9,7 @@ import {
   getPrimaryCampingImage,
   parseJsonValue,
 } from "../data/campingDetailsData";
+import { parseStayTypes } from "../../shared/stayTypes.js";
 
 const CAMPING_PREVIEW_KEY = "gt_camping_preview";
 
@@ -27,8 +30,13 @@ const FIELDS = [
   { key: "coupon", label: "Coupon / Offers Label", placeholder: "3 offers" },
   { key: "description", label: "Listing Description", type: "textarea", col: 12, placeholder: "Short card description shown on the camping listing page." },
   { key: "imageGallery", label: "Camp Image Gallery", type: "imageGallery", col: 12 },
+  { key: "stayTypes", label: "Stay types (Tent, Bamboo Pods, Chalets …)", type: "stayTypes", col: 12 },
+  { key: "availabilityMode", label: "Date availability", type: "select", options: AVAILABILITY_MODE_OPTIONS, col: 12, helpText: "Specific listed dates uses the batch / upcoming-date lists below. Available every day shows a date picker on the public camping page between the two dates you set. Nothing is hard-coded on the website." },
+  { key: "availableFrom", label: "Available from", type: "date", col: 4, helpText: "Used when Date availability is “every day”." },
+  { key: "availableUntil", label: "Available until", type: "date", col: 4 },
+  { key: "dailyCapacity", label: "Daily capacity (optional)", type: "number", col: 4, placeholder: "Leave blank if unused" },
   { key: "trekDateBatches", label: "Camp batches", type: "trekDates", col: 12 },
-  { key: "nextDates", label: "Upcoming Dates", type: "textarea", col: 12, placeholder: "One date per line\nExample:\n27 Mar, 4:00 PM\n03 Apr, 4:00 PM" },
+  { key: "nextDates", label: "Upcoming Dates", type: "textarea", col: 12, placeholder: "One date per line\nExample:\n27 Mar, 4:00 PM\n03 Apr, 4:00 PM", helpText: "Used when Date availability is “specific listed dates”. Leave this blank if the camp is available every day." },
   { key: "overview", label: "Overview", type: "textarea", col: 12, placeholder: "Main overview visible on the details page." },
   { key: "howToReach", label: "How To Reach", type: "textarea", col: 12, placeholder: "Add travel instructions line by line." },
   {
@@ -105,11 +113,16 @@ const DEFAULT = {
   destination: "",
   category: "Camping",
   trekDateBatches: "[]",
+  stayTypes: "[]",
   duration: "Overnight",
   price: "",
   originalPrice: "",
   badge: "",
   availability: "Available",
+  availabilityMode: "specific_dates",
+  availableFrom: "",
+  availableUntil: "",
+  dailyCapacity: "",
   coupon: "",
   description: "",
   image: "",
@@ -157,6 +170,7 @@ function prepareCampingForm(form) {
     price: Number(form.price) || 0,
     originalPrice: Number(form.originalPrice) || 0,
     imageGallery: JSON.stringify(gallery),
+    stayTypes: JSON.stringify(parseStayTypes(form.stayTypes)),
     image: gallery[0] || form.image || "",
     nextDates: JSON.stringify(nextDates.length ? nextDates : ["Available on Request"]),
   };
@@ -181,7 +195,7 @@ export default function ManageCamping() {
           image: getPrimaryCampingImage(currentForm),
         };
 
-        sessionStorage.setItem(CAMPING_PREVIEW_KEY, JSON.stringify(previewCamp));
+        safeSetSessionJson(CAMPING_PREVIEW_KEY, previewCamp);
         window.open("/camping/preview", "_blank", "noopener,noreferrer");
       }}
     />

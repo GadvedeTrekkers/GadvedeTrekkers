@@ -110,3 +110,13 @@
   .preg-submit { width: auto; justify-self: end; min-width: 280px; }
 }
 .preg-field--error .preg-option { border-color: #fca5a5; }
+
+/* Customer status page (/registration-status) */
+.preg-status-title { font-size: 1.3rem; font-weight: 800; color: #103528; margin: 0 0 6px; }
+.preg-status-result { margin-top: 14px; }
+.preg-status-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.preg-status-result p { color: #3b5248; margin: 0 0 12px; }
+.preg-badge--verified { background: #d1fae5; color: #047857; }
+.preg-badge--rejected { background: #fee2e2; color: #b91c1c; }
+.preg-badge--pending_verification { background: #fef3c7; color: #92400e; }
+.preg-status-link { display: inline-block; margin: 4px 0 10px; font-weight: 700; color: #0a6a47; }

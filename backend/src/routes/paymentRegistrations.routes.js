@@ -15,6 +15,8 @@ import {
   normalizeIndianMobile,
   registrationOptionsFor,
 } from "../../../shared/registrationOptions.js";
+import { isPerUnitStay, pricedQuantity, stayTotal, stayUnitNoun, pricingUnitOf, MAX_STAY_UNITS } from "../../../shared/stayTypes.js";
+import { customerStatus, normalizeReference } from "../../../shared/registrationStatus.js";
 
 /**
  * "Already paid by bank transfer / UPI? Register your payment" (Pratik, t81u).
@@ -23,11 +25,14 @@ import {
  *                                                     batch dates and pickup points the form offers (no personal data).
  *   POST  /api/payment-registrations                 public, rate limited + honeypot. Saves one submission with status
  *                                                     'pending_verification'. Price/total are recomputed on the server.
+ *   POST  /api/payment-registrations/status          public, rate limited. { reference, contact (mobile or email) } →
+ *                                                     live status + trip fields only (customer status page /registration-status).
  *   GET   /api/payment-registrations                 admin JWT. List + filters (status, event, date, search).
  *   GET   /api/payment-registrations/:id/screenshot  admin JWT. Short-lived signed URL of the payment screenshot.
  *   PATCH /api/payment-registrations/:id             admin JWT. { status: verified|rejected|pending_verification, adminNote }.
  *                                                     On "verified": WhatsApp Cloud API confirmation (services/whatsappCloud.js;
  *                                                     dry run unless WHATSAPP_API_LIVE=true, once per registration).
+ *                                                     On the change into "verified": "Registration confirmed" email to the customer.
  * There is deliberately NO delete route.
  *
  * Storage (migration 017, NOT run yet): table public.payment_registrations (RLS on, no anon access) and the PRIVATE
@@ -149,8 +154,23 @@ export function validateSubmission(body = {}, event, { now = new Date() } = {}) 
     }
   }
 
-  const pricePerPerson = option?.price ?? null;
-  const totalAmount = pricePerPerson && Number.isInteger(count) ? pricePerPerson * count : null;
+  // Per-person stays (and treks/tours) are priced by guests; per-tent / per-room / per-unit stays are priced by units (t145u).
+  const pricingUnit = pricingUnitOf(option?.pricingUnit);
+  const perUnit = option ? isPerUnitStay(pricingUnit) : false;
+  let unitsCount = null;
+  if (perUnit) {
+    const n = Number(body.unitsCount);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_STAY_UNITS) err("unitsCount", `Enter the number of ${stayUnitNoun(pricingUnit, 2)} (1–${MAX_STAY_UNITS}).`);
+    else unitsCount = n;
+  }
+  const pricePerPerson = option?.price ?? null; // unit price (per person, tent, room or unit) — column name is historical
+  const qty = option ? pricedQuantity({ pricingUnit, unitsCount, participantsCount: count }) : null;
+  const totalAmount = stayTotal({ price: pricePerPerson, pricingUnit, unitsCount, participantsCount: count });
+  const optionLabel = option
+    ? (perUnit && unitsCount
+      ? `${option.label} · ${unitsCount} × ₹${Number(pricePerPerson).toLocaleString("en-IN")} per ${pricingUnit}`
+      : option.label)
+    : "";
   const amountPaid = Number(String(body.amountPaid ?? "").replace(/[₹,\s]/g, ""));
   if (!Number.isFinite(amountPaid) || amountPaid < 1 || amountPaid > 1_000_000) err("amountPaid", "Enter the amount you paid.");
   const paymentDate = s(body.paymentDate, 10);
@@ -172,13 +192,14 @@ export function validateSubmission(body = {}, event, { now = new Date() } = {}) 
   if (Object.keys(errors).length) return { errors };
   return {
     screenshot,
+    pricing: { pricingUnit, unitsCount: perUnit ? unitsCount : null, quantity: qty, perLabel: option?.perLabel || "/person" },
     row: {
       status: "pending_verification",
       event_slug: options.slug,
       event_name: options.name,
       event_type: options.type,
       price_option: option.key,
-      price_option_label: option.label,
+      price_option_label: optionLabel,
       batch_date: batchDate,
       batch_label: batchLabel,
       date_was_typed: dateValue === OTHER_DATE,
@@ -248,6 +269,38 @@ export function toAdminView(r) {
   };
 }
 
+function contactMatches(contact, row) {
+  if (contact.includes("@")) {
+    const e = contact.trim().toLowerCase();
+    return Boolean(row.email) && String(row.email).trim().toLowerCase() === e;
+  }
+  const m = normalizeIndianMobile(contact);
+  if (!INDIAN_MOBILE_RE.test(m)) return false;
+  return [row.mobile, row.whatsapp].some((p) => p && normalizeIndianMobile(p) === m);
+}
+
+/** Public view for the customer status page: trip + status only. */
+export function toCustomerStatusView(r) {
+  const st = customerStatus(r.status);
+  return {
+    reference: r.reference,
+    status: r.status,
+    statusLabel: st.label,
+    statusMessage: st.message,
+    eventName: r.event_name,
+    packageLabel: r.price_option_label || r.price_option,
+    tripDate: r.batch_date,
+    tripDateLabel: r.batch_label || "",
+    dateWasTyped: Boolean(r.date_was_typed),
+    pickupPoint: r.pickup_point,
+    participantsCount: r.participants_count,
+    amountPaid: r.amount_paid,
+    totalAmount: r.total_amount,
+    registeredAt: r.created_at,
+    statusUpdatedAt: r.status === "pending_verification" ? null : (r.verified_at || null),
+  };
+}
+
 export function createPaymentRegistrationsRouter({
   db,
   listEvents,
@@ -256,6 +309,8 @@ export function createPaymentRegistrationsRouter({
   log = (...a) => console.log(...a),
   sendEmails, // async (row) => void — default: services/registrationEmail.js (t83u). Never awaited by the request.
   notifyWhatsapp, // async (client, row, { by }) => void — default: services/whatsappCloud.js notifyPaymentVerified.
+  sendStatusEmail, // async (row) => void — default: registrationEmail.sendStatusChangeEmail ("Registration confirmed").
+  emailConfigured = () => Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD),
 } = {}) {
   const router = express.Router();
   const getDb = db ?? (async () => (await import("../config/supabaseAdminClient.js")).default);
@@ -276,6 +331,12 @@ export function createPaymentRegistrationsRouter({
   const notifyVerified = notifyWhatsapp ?? (async (client, row, opts) => {
     const { notifyPaymentVerified } = await import("../services/whatsappCloud.js");
     return notifyPaymentVerified(client, row, opts);
+  });
+
+  const statusMailer = sendStatusEmail ?? (async (row) => {
+    const { sendStatusChangeEmail } = await import("../services/registrationEmail.js");
+    const { loadProfileForEmail } = await import("../services/businessProfile.js");
+    return sendStatusChangeEmail(row, { profile: await loadProfileForEmail(getDb) });
   });
 
   let cache = { at: 0, items: null };
@@ -370,8 +431,44 @@ export function createPaymentRegistrationsRouter({
         pricePerPerson: row.price_per_person,
         totalAmount: row.total_amount,
         amountPaid: row.amount_paid,
+        pricingUnit: result.pricing?.pricingUnit,
+        unitsCount: result.pricing?.unitsCount,
+        perLabel: result.pricing?.perLabel,
+        // Lets the success screen avoid promising an email that cannot be sent (Gmail env missing on the backend).
+        emailConfigured: Boolean(emailConfigured()),
       },
     });
+  });
+
+  // Public status lookup: reference + the mobile number OR email used on the form. Returns only trip + status fields,
+  // never contact details, UTR, screenshot or admin notes. Wrong reference and wrong contact give the same answer.
+  const statusLimiter = simpleRateLimit({
+    windowMs: 15 * 60_000, limit: 20, key: clientKey,
+    message: { success: false, error: "Too many status checks from this network. Please wait 15 minutes or WhatsApp us on 9856112727." },
+  });
+  router.post("/status", statusLimiter, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const reference = normalizeReference(req.body?.reference);
+    const contact = s(req.body?.contact, 120);
+    const errors = {};
+    if (!/^GTP-\d{6}-[A-Z0-9]{5}$/.test(reference)) errors.reference = "Enter your reference number, e.g. GTP-261204-ABCDE.";
+    if (!contact) errors.contact = "Enter the mobile number or email you used on the registration form.";
+    if (Object.keys(errors).length) return res.status(400).json({ success: false, error: "Please check the highlighted fields.", errors });
+
+    let client;
+    try { client = await getDb(); } catch { return res.status(503).json({ success: false, error: "Service unavailable. Please WhatsApp us on 9856112727." }); }
+    const { data, error } = await client.from(TABLE)
+      .select("reference, status, event_name, price_option_label, price_option, batch_date, batch_label, date_was_typed, pickup_point, participants_count, amount_paid, total_amount, mobile, whatsapp, email, verified_at, created_at")
+      .eq("reference", reference).limit(1);
+    if (error) {
+      log("payment-registrations status lookup failed:", error.message);
+      return res.status(503).json({ success: false, error: "Could not check the status right now. Please try again in a few minutes or WhatsApp us on 9856112727." });
+    }
+    const row = (data || [])[0];
+    if (!row || !contactMatches(contact, row)) {
+      return res.status(404).json({ success: false, error: "No registration found for this reference number and mobile/email. Check both and try again, or WhatsApp us on 9856112727." });
+    }
+    return res.json({ success: true, data: toCustomerStatusView(row) });
   });
 
   router.get("/", requireAdminJWT, async (req, res) => {
@@ -416,6 +513,7 @@ export function createPaymentRegistrationsRouter({
     const before = await client.from(TABLE).select("id, reference, status").eq("id", id).maybeSingle();
     if (before.error) return res.status(500).json({ success: false, error: "Could not load" });
     if (!before.data) return res.status(404).json({ success: false, error: "Not found" });
+    const previousStatus = before.data.status; // copy: some clients return a live reference that update() mutates
     const by = s(req.admin?.username || "unknown", 80);
     const patch = {
       status,
@@ -440,6 +538,12 @@ export function createPaymentRegistrationsRouter({
     // WhatsApp Cloud API confirmation on VERIFIED (once per registration; dry run unless WHATSAPP_API_LIVE=true).
     if (status === "verified" && after.data) {
       Promise.resolve(notifyVerified(client, after.data, { by })).catch(() => {});
+    }
+    // "Registration confirmed" email to the customer, only on the change INTO verified (not on re-saving verified).
+    if (status === "verified" && previousStatus !== "verified" && after.data) {
+      Promise.resolve()
+        .then(() => statusMailer(after.data))
+        .catch((e) => log(`payment-registration confirmed email error (${before.data.reference}): ${e?.code || "error"}`));
     }
     return res.json({ success: true, data: after.data ? toAdminView(after.data) : { id, ...patch } });
   });

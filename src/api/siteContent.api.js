@@ -39,4 +39,6 @@ export const siteContentApi = {
   saveDraft: (key, content) => send("PUT", `/api/site-content/admin/${enc(key)}`, { content }),
   publish: (key) => send("POST", `/api/site-content/admin/${enc(key)}/publish`, {}),
   hide: (key) => send("POST", `/api/site-content/admin/${enc(key)}/hide`, {}),
+  /** Compress in the browser first, then send the JPEG data URL. Returns { path, url, bytes }. */
+  uploadImage: (dataUrl) => send("POST", "/api/site-content/admin/image", { dataUrl }),
 };

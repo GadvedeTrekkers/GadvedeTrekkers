@@ -581,16 +581,18 @@ function AssignmentsTab({ tick, onTick }) {
               <input className="form-control form-control-sm" value={form.notes} onChange={e=>set("notes",e.target.value)} />
             </div>
             <div className="col-12">
-              <label className="emp-label">WhatsApp Group Link</label>
+              <label className="emp-label">WhatsApp Group Link (optional)</label>
               <input
-                type="url"
+                type="text"
+                inputMode="url"
+                autoComplete="off"
                 className="form-control form-control-sm"
                 placeholder="https://chat.whatsapp.com/..."
                 value={form.whatsappGroupLink || ""}
                 onChange={e=>set("whatsappGroupLink", e.target.value)}
               />
               <small style={{ color:"#64748b", fontSize:11 }}>
-                If this trek date already has a WhatsApp group link in Trek Dates, it auto-fills here and can still be edited before leader allocation.
+                Optional. Leave blank if the group is not ready yet. If this trek date already has a link in Trek Dates, it auto-fills here and can still be edited before leader allocation.
               </small>
             </div>
           </div>

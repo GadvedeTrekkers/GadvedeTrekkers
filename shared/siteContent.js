@@ -5,6 +5,8 @@
  *
  * Storage: public.site_content (migration 023): one row per key with a `draft` JSON and a `published` JSON.
  * Nothing has a built-in value: an empty / unpublished section is simply not shown on the site.
+ * Exception (UI audit t151u): a field may declare `fallback`, the wording the site already showed before that text
+ * became editable (menu labels, home section headings). contentWithFallbacks() uses it only while the field is empty.
  * (Contact number, email, address and social links live in Profile Setup, not here.)
  */
 
@@ -13,17 +15,34 @@ const T = (name, label, extra = {}) => ({ name, label, type: "text", max: 160, .
 const TA = (name, label, extra = {}) => ({ name, label, type: "textarea", max: 4000, ...extra });
 const U = (name, label, extra = {}) => ({ name, label, type: "url", max: 500, ...extra });
 const I = (name, label = "Icon (emoji)") => ({ name, label, type: "icon", max: 8 });
+const B = (name, label, extra = {}) => ({ name, label, type: "toggle", ...extra });
 
 const PAGE_FIELDS = [T("title", "Page title", { required: true, max: 120 }), T("metaDescription", "Search description (max 160)", { max: 160 }), TA("intro", "Intro paragraph", { max: 2000 })];
 const PAGE_LIST = { name: "sections", label: "Sections", itemLabel: "Section", max: 30, fields: [T("heading", "Heading", { required: true }), TA("body", "Text", { required: true, max: 6000 })] };
 
 export const SITE_CONTENT_SECTIONS = [
   /* ── Home page ── */
-  { key: "home.hero", group: "Home page", label: "Hero slides", help: "The big banner at the top of the home page. No slides = a plain heading.",
-    fields: [], list: { name: "slides", label: "Slides", itemLabel: "Slide", max: 5, fields: [
-      T("kicker", "Small label above the heading", { max: 60 }), T("headline", "Heading", { required: true, max: 80 }), T("accent", "Highlighted part of the heading", { max: 60 }),
-      TA("subtitle", "Sub-heading", { max: 300 }), U("image", "Background image URL"), T("ctaLabel", "Button text", { max: 40 }), U("ctaLink", "Button link"),
+  { key: "home.hero", group: "Home page", label: "Hero slides", help: "The photo banner at the top of the home page (this is the only home-hero design). Add slides with a photo, headline and buttons. Switch a slide Inactive to hide it — nothing is deleted. With no Active slides the site shows the company name, the default photo and the plain-heading buttons.",
+    fields: [
+      U("image", "Default photo (used when a slide has no photo of its own, and when no Active slides are published)"),
+      T("objectPosition", "Default photo focal point (e.g. 50% 40%)", { max: 40 }),
+      T("alt", "Default photo description (alt text)", { max: 160 }),
+      TA("subtitle", "Plain heading: sub-heading (shown when there are no Active slides)", { max: 300 }),
+      T("ctaLabel", "Plain heading: button text (empty = Treks →)", { max: 40 }), U("ctaLink", "Plain heading: button link (empty = /treks)"),
+      T("cta2Label", "Plain heading: second button text (empty = Contact)", { max: 40 }), U("cta2Link", "Plain heading: second button link (empty = /contact)"),
+    ], list: { name: "slides", label: "Slides", itemLabel: "Slide", max: 5, fields: [
+      B("active", "Active (shown on the site)"),
+      U("image", "Desktop photo URL (uploaded to site-images; never paste a data: image)"),
+      U("imageMobile", "Optional mobile photo URL (a tighter crop for phones)"),
+      T("objectPosition", "Focal point (e.g. 50% 40%)", { max: 40 }),
+      T("alt", "Photo description (alt text)", { max: 160 }),
+      T("kicker", "Small label above the heading (eyebrow)", { max: 60 }),
+      T("headline", "Heading", { required: true, max: 80 }), T("accent", "Highlighted part of the heading", { max: 60 }),
+      TA("subtitle", "Tagline / sub-heading", { max: 300 }),
+      T("ctaLabel", "Button text", { max: 40 }), U("ctaLink", "Button link"),
       T("cta2Label", "Second button text", { max: 40 }), U("cta2Link", "Second button link")] } },
+  { key: "home.heroTrust", group: "Home page", label: "Hero trust strip", help: "Small badges under the hero buttons, e.g. 'MTDC registered' or '25K+ on Instagram'. Shown only if you add them — use only what you can prove. The WhatsApp number badge comes from Profile Setup. You can also edit these in Hero slides. Switch a badge Inactive to hide it — nothing is deleted.",
+    fields: [], list: { name: "items", label: "Badges", itemLabel: "Badge", max: 5, fields: [B("active", "Active (shown on the site)"), I("icon"), T("text", "Text", { required: true, max: 50 }), U("link", "Link (optional)")] } },
   { key: "home.stats", group: "Home page", label: "Headline numbers", help: "Shown only if you add them. Use only numbers you can prove.",
     fields: [], list: { name: "items", label: "Numbers", itemLabel: "Number", max: 6, fields: [T("value", "Number (e.g. 500+)", { required: true, max: 20 }), T("label", "Label (e.g. Treks completed)", { required: true, max: 40 })] } },
   { key: "home.testimonials", group: "Home page", label: "Testimonials", help: "Real customer words only, with their permission.",
@@ -40,6 +59,33 @@ export const SITE_CONTENT_SECTIONS = [
   /* ── Whole site ── */
   { key: "site.announcement", group: "Whole site", label: "Announcement bar", help: "A one-line notice at the top of every public page.",
     fields: [T("text", "Text", { required: true, max: 160 }), T("linkLabel", "Link text", { max: 40 }), U("link", "Link")] },
+  /* UI audit t151u: menu labels are editable here. `fallback` is the wording the menu already shows (shorter
+     "College Visits" per the audit); it is used until the admin types and publishes their own label. */
+  { key: "site.navigation", group: "Whole site", label: "Menu labels", help: "Text of the links in the top menu. Leave a box empty to keep the default shown in grey.",
+    fields: [
+      T("collegeVisits", "College / industrial visits link", { max: 40, fallback: "College Visits" }),
+      T("utilityText", "Top bar text before the phone number", { max: 80, fallback: "For More Details & Registration – Call:" }),
+      T("bookNowLabel", "'Book now' button text", { max: 30, fallback: "Book now" }),
+      U("bookNowLink", "'Book now' button link (empty = WhatsApp chat)"),
+    ] },
+  /* UI audit t151u: one eyebrow + heading + sub-heading pattern for every home section; wording editable here. */
+  { key: "home.sections", group: "Home page", label: "Home section headings", help: "The small label, heading and line under it for each section of the home page. Leave a box empty to keep the default shown in grey.",
+    fields: [
+      T("treksEyebrow", "Treks & camping — small label", { max: 40, fallback: "Featured Experiences" }),
+      T("treksTitle", "Treks & camping — heading", { max: 80, fallback: "Treks & Camping" }),
+      T("toursEyebrow", "Tours by region — small label", { max: 40, fallback: "PAN-India Travel" }),
+      T("toursTitle", "Tours by region — heading", { max: 80, fallback: "Explore Tours by Region" }),
+      TA("toursSubtitle", "Tours by region — line under the heading", { max: 200, fallback: "From Himalayan peaks to coastal shores — choose your next adventure." }),
+      T("campsitesTitle", "Campsites — heading", { max: 80, fallback: "Explore Campsites" }),
+      TA("campsitesSubtitle", "Campsites — line under the heading", { max: 200, fallback: "Discover beach, lake, mountain, and forest camping getaways." }),
+      T("heritageTitle", "Heritage walks — heading", { max: 80, fallback: "Explore Pune Heritage Walks" }),
+      TA("heritageSubtitle", "Heritage walks — line under the heading", { max: 200, fallback: "Discover history, culture, and hidden gems of Pune." }),
+      T("rentalsTitle", "Rentals — heading", { max: 80, fallback: "Adventure Rentals & Essentials" }),
+      TA("rentalsSubtitle", "Rentals — line under the heading", { max: 200, fallback: "Browse listed tent rentals ready for your next trek, campsite, or outdoor event." }),
+      T("collegeEyebrow", "College industrial visits — small label", { max: 40, fallback: "School & College Packages" }),
+      T("collegeTitle", "College industrial visits — heading", { max: 80, fallback: "College Industrial Visits" }),
+      TA("collegeSubtitle", "College industrial visits — line under the heading", { max: 200, fallback: "Safe, affordable student group trips with a full day-by-day itinerary." }),
+    ] },
   { key: "site.trustBadges", group: "Whole site", label: "Trust badges / claims", help: "Short claims shown on trip pages (e.g. 'Best price guaranteed'). Shown only if you add them — use only what you can stand behind.",
     fields: [], list: { name: "items", label: "Badges", itemLabel: "Badge", max: 8, fields: [I("icon"), T("text", "Text", { required: true, max: 60 })] } },
   { key: "site.whyChoose", group: "Whole site", label: "Why choose us", help: "Points shown on trek pages (e.g. trek leader ratio, years running). Only add what is true.",
@@ -92,10 +138,35 @@ export function safeLink(value) {
   } catch { return { ok: false }; }
 }
 
+/** CSS object-position / background-position, e.g. "50% 40%" or "center top". Empty = "center". */
+export function cleanObjectPosition(value) {
+  const v = oneLine(value, 40);
+  if (!v) return "center";
+  if (/^(center|left|right|top|bottom)(\s+(center|left|right|top|bottom))?$/.test(v)) return v;
+  const m = /^(\d{1,3}(?:\.\d+)?)%\s+(\d{1,3}(?:\.\d+)?)%$/.exec(v);
+  if (m) {
+    const x = Number(m[1]); const y = Number(m[2]);
+    if (x >= 0 && x <= 100 && y >= 0 && y <= 100) return `${trimPct(x)}% ${trimPct(y)}%`;
+  }
+  return "";
+}
+const trimPct = (n) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10));
+
+export function cleanToggle(raw) {
+  if (raw === false || raw === "false" || raw === "0" || raw === 0) return "false";
+  return "true";
+}
+
 function cleanField(field, raw, errors, path) {
+  if (field.type === "toggle") return cleanToggle(raw);
+  if (field.name === "objectPosition") {
+    const v = cleanObjectPosition(raw);
+    if (String(raw ?? "").trim() && !v) { errors[path] = "Use a focal point like 50% 40%, or a word such as center"; return "center"; }
+    return v === "center" && !String(raw ?? "").trim() ? "" : v;
+  }
   if (field.type === "url") {
     const r = safeLink(raw);
-    if (!r.ok) { errors[path] = "Use an https:// link or a site path that starts with /"; return ""; }
+    if (!r.ok) { errors[path] = "Use an https:// link or a site path that starts with / (photo uploads store a URL, never a data: image)"; return ""; }
     return r.value;
   }
   const max = field.max ?? 160;
@@ -104,12 +175,39 @@ function cleanField(field, raw, errors, path) {
   return v;
 }
 
+/** Default for a newly added list item (toggles start Active). */
+export function emptyListItem(fields) {
+  return Object.fromEntries((fields || []).map((f) => [f.name, f.type === "toggle" ? "true" : ""]));
+}
+
+/** An item is unused (and not saved) when every non-toggle field is empty. Inactive items with text or a photo are kept. */
+export function isBlankListItem(item, fields) {
+  const obj = item && typeof item === "object" ? item : {};
+  return (fields || []).every((f) => f.type === "toggle" || !String(obj[f.name] ?? "").trim());
+}
+
+/** Active unless explicitly switched off. Older slides without `active` stay visible. */
+export function isActiveItem(item) {
+  const v = item?.active;
+  return v !== false && v !== "false" && v !== "0" && v !== 0;
+}
+
+/** Slides that should appear on the public home hero (Inactive slides are kept in admin, not shown). */
+export function activeHeroSlides(slides) {
+  return (Array.isArray(slides) ? slides : []).filter(isActiveItem);
+}
+
+/** Trust chips that should appear under the hero buttons. */
+export function activeTrustItems(items) {
+  return (Array.isArray(items) ? items : []).filter(isActiveItem);
+}
+
 /** An empty value for a section (every field ""; the list empty). */
 export function emptyContent(key) {
   const s = sectionFor(key);
   if (!s) return null;
   const out = {};
-  for (const f of s.fields) out[f.name] = "";
+  for (const f of s.fields) out[f.name] = f.type === "toggle" ? "true" : "";
   if (s.list) out[s.list.name] = [];
   return out;
 }
@@ -134,7 +232,7 @@ export function validateContent(key, input) {
       const item = {};
       const obj = it && typeof it === "object" ? it : {};
       for (const f of s.list.fields) item[f.name] = cleanField(f, obj[f.name], errors, `${s.list.name}.${i}.${f.name}`);
-      if (Object.values(item).some((v) => v !== "")) {
+      if (!isBlankListItem(item, s.list.fields)) {
         for (const f of s.list.fields) if (f.required && !item[f.name]) errors[`${s.list.name}.${i}.${f.name}`] = `${f.label} is required`;
         items.push(item);
       }
@@ -152,4 +250,21 @@ export function isFilled(key, content) {
   if (!s || !content || typeof content !== "object") return false;
   if (s.fields.some((f) => String(content[f.name] ?? "").trim())) return true;
   return Boolean(s.list && Array.isArray(content[s.list.name]) && content[s.list.name].length);
+}
+
+/**
+ * Published content for `key` with each empty field replaced by that field's schema `fallback` (if it has one).
+ * Returns null only when the section is unknown. Sections without fallbacks behave like getSiteContent (may be empty).
+ */
+export function contentWithFallbacks(key, published) {
+  const s = sectionFor(key);
+  if (!s) return null;
+  const src = published && typeof published === "object" ? published : {};
+  const out = {};
+  for (const f of s.fields) {
+    const v = typeof src[f.name] === "string" ? src[f.name].trim() : "";
+    out[f.name] = v || (typeof f.fallback === "string" ? f.fallback : "");
+  }
+  if (s.list) out[s.list.name] = Array.isArray(src[s.list.name]) ? src[s.list.name] : [];
+  return out;
 }

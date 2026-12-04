@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import "./adminLogin.css";
 import { useNavigate } from "react-router-dom";
 import { apiRequest } from "../api/backendClient";
 import { persistAdminSession } from "../data/authStorage";
@@ -91,14 +92,11 @@ const s = {
     borderRadius: 10, padding: "0.65rem 0.9rem",
     fontSize: "0.83rem", color: "#fca5a5", marginBottom: "1rem",
   },
-  submitBtn: (disabled) => ({
+  submitBtn: {
     width: "100%", padding: "1rem", border: "none", borderRadius: 14,
-    fontSize: "1rem", fontWeight: 700, fontFamily: "inherit",
-    cursor: disabled ? "not-allowed" : "pointer",
-    background: disabled ? "rgba(224,242,241,0.25)" : "#e0f2f1",
-    color: disabled ? "rgba(10,20,18,0.4)" : "#0a140e",
+    fontSize: "1rem", fontWeight: 600, fontFamily: "inherit",
     display: "block",
-  }),
+  },
   formFooter: {
     display: "flex", justifyContent: "center", gap: "1.5rem", marginTop: "1.5rem",
   },
@@ -121,6 +119,13 @@ export default function AdminLogin() {
   const [showPass, setShowPass] = useState(false);
   const [error, setError]       = useState("");
   const [loading, setLoading]   = useState(false);
+
+  // UI audit t151u: admin-specific browser-tab title.
+  useEffect(() => {
+    const previous = document.title;
+    document.title = "Admin Panel — Gadvede Trekkers";
+    return () => { document.title = previous; };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -231,7 +236,7 @@ export default function AdminLogin() {
 
               {error && <div style={s.errorBox}>⚠️ {error}</div>}
 
-              <button type="submit" style={s.submitBtn(isDisabled)} disabled={isDisabled}>
+              <button type="submit" className="login-form__submit" style={s.submitBtn} disabled={isDisabled}>
                 {loading ? "Signing in…" : "Sign In →"}
               </button>
             </form>

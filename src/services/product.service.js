@@ -15,6 +15,7 @@
  */
 
 import { getAdminItems, saveAdminItems, normaliseItem } from "../data/adminStorage";
+import { safeSetLocalJson } from "../utils/safeStorage";
 import { productsApi } from "../api/products.api";
 import supabase, { SUPABASE_ANON_KEY, SUPABASE_URL } from "../utils/supabase/client";
 
@@ -29,7 +30,7 @@ function getSyncedAt(storageKey) {
 }
 
 function setSyncedAt(storageKey) {
-  localStorage.setItem(`${storageKey}_syncedAt`, Date.now().toString());
+  safeSetLocalJson(`${storageKey}_syncedAt`, Date.now().toString());
 }
 
 function isCacheStale(storageKey) {
@@ -95,6 +96,10 @@ function mapPublicProductRow(row) {
     sortOrder: row.sort_order,
     rating: row.rating ?? rawItem.rating ?? "",
     reviews: row.review_count ?? rawItem.reviews ?? "",
+    availabilityMode: row.availability_mode ?? rawItem.availabilityMode ?? "specific_dates",
+    availableFrom: row.available_from ?? rawItem.availableFrom ?? "",
+    availableUntil: row.available_until ?? rawItem.availableUntil ?? "",
+    dailyCapacity: row.daily_capacity ?? rawItem.dailyCapacity ?? "",
   };
 }
 
@@ -235,7 +240,7 @@ export const productService = {
     const remote = await productsApi.adminList(storageKey);
     if (!Array.isArray(remote)) return getAdminItems(storageKey);
     if (remote.length === 0) return getAdminItems(storageKey); // don't wipe local on empty response
-    saveAdminItems(storageKey, remote);
+    persistProductCache(storageKey, remote);
     return remote;
   },
 

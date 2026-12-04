@@ -11,6 +11,7 @@ function WeekendTrips() {
           <div className="card text-white">
             <img
               src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee"
+              alt="Mountain landscape at sunrise"
               className="card-img"
               style={{ height: "300px", objectFit: "cover" }}
             />
@@ -29,6 +30,7 @@ function WeekendTrips() {
           <div className="card text-white">
             <img
               src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e"
+              alt="Beach with turquoise water"
               className="card-img"
               style={{ height: "300px", objectFit: "cover" }}
             />

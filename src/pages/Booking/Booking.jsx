@@ -1,3 +1,4 @@
+import { downloadItineraryPdf, itineraryFileName } from "../../utils/itineraryPdf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { findTrekBySlug, slugifyTrekName } from "../../data/treks";
@@ -92,18 +93,6 @@ function parseLines(value) {
     .split("\n")
     .map((item) => item.trim())
     .filter(Boolean);
-}
-
-function downloadTextFile(filename, content) {
-  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
 }
 
 function downloadFile(url, filename) {
@@ -431,23 +420,30 @@ function Booking() {
       return;
     }
 
-    const itinerary = [
-      "Gadvede Trekkers Itinerary",
-      "-------------------------",
-      `Trek: ${selectedTrek.name}`,
-      `Location: ${selectedTrek.location}`,
-      `Duration: ${selectedTrek.duration}`,
-      `Altitude: ${selectedTrek.altitude}`,
-      `Next Batch Date: ${selectedTrek.nextDate}`,
-      `Starting Price: INR ${selectedTrek.price}`,
-      "",
-      "Payment Note:",
-      "- 5% tax applicable on every booking",
-      "- For partial payment, INR 200 per seat is collected now",
-      "- Remaining amount can be paid one day before the trek",
-    ].join("\n");
-
-    downloadTextFile(`${slugifyTrekName(selectedTrek.name)}-itinerary.txt`, itinerary);
+    downloadItineraryPdf(
+      {
+        title: selectedTrek.name,
+        subtitle: selectedTrek.location,
+        stats: [
+          { label: "Location", value: selectedTrek.location },
+          { label: "Duration", value: selectedTrek.duration },
+          { label: "Altitude", value: selectedTrek.altitude },
+          { label: "Next batch", value: selectedTrek.nextDate },
+          { label: "Starting price", value: selectedTrek.price ? `₹${selectedTrek.price}` : "" },
+        ],
+        sections: [
+          {
+            heading: "Payment note",
+            bullets: [
+              "5% tax applicable on every booking",
+              "For partial payment, ₹200 per seat is collected now",
+              "Remaining amount can be paid one day before the trek",
+            ],
+          },
+        ],
+      },
+      { filename: itineraryFileName(slugifyTrekName(selectedTrek.name)) }
+    ).catch(() => window.alert("Sorry, the PDF could not be created. Please try again."));
   };
 
   const handleSubmit = () => {
@@ -577,6 +573,17 @@ function Booking() {
       }
     }
     /* ── end additive block ── */
+
+    // Meta Pixel Lead / GA4: package only. Never the name, phone, email or booking reference.
+    trackEvent("booking_submit", {
+      form_name: "booking",
+      item_id: trekSlug,
+      item_name: selectedTrek.name,
+      item_category: "trek",
+      participants: ticketCount,
+      currency: "INR",
+      ...(Number(totalAmount) > 0 ? { value: Number(totalAmount) } : {}),
+    });
 
     navigate("/booking/success", {
       state: {
@@ -1087,7 +1094,7 @@ function Booking() {
                 className="btn booking-outline-btn"
                 onClick={downloadItinerary}
               >
-                Download Itinerary
+                Download PDF
               </button>
 
               <button

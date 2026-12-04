@@ -30,7 +30,7 @@ test("validateAdminForm accepts departurePlans objects with city price, pickups,
   const errors = validateAdminForm(TREK_FIELDS, {
     name: "Harishchandragad",
     departurePlans: DEPARTURE_PLANS,
-    trekDateBatches: [{ date: "2026-11-14", label: "Weekend", whatsappGroupLink: "" }],
+    trekDateBatches: [{ date: "2027-03-27", label: "Weekend", whatsappGroupLink: "" }],
   });
 
   assert.deepEqual(errors, {});
@@ -69,8 +69,8 @@ test("invalid departure-plan pickup rows become field errors instead of throwing
   });
 
   assert.deepEqual(errors.departurePlans, [
-    "Pune pickup 1: add a pickup location.",
-    "Pune pickup 1: Google Maps link should start with http:// or https://.",
+    "Pune pickup 1: add a pickup location, or clear this row.",
+    "Pune pickup 1: the Google Maps link is incomplete. Paste the full link starting with https://, or leave it blank.",
   ]);
 });
 
@@ -108,9 +108,24 @@ test("standalone pickup fields still report invalid rows", () => {
   );
 
   assert.deepEqual(errors.pickupPoints, [
-    "Mumbai pickup 1: add a pickup location.",
-    "Mumbai pickup 1: Google Maps link should start with http:// or https://.",
+    "Mumbai pickup 1: add a pickup location, or clear this row.",
+    "Mumbai pickup 1: the Google Maps link is incomplete. Paste the full link starting with https://, or leave it blank.",
   ]);
+});
+
+test("a batch date can be saved without a WhatsApp group link", () => {
+  const errors = validateAdminForm(
+    [
+      { key: "name", label: "Trek Name", type: "text", required: true },
+      { key: "trekDateBatches", label: "Trek Dates (WhatsApp group link optional)", type: "trekDates" },
+    ],
+    {
+      name: "Kalsubai Peak Trek",
+      trekDateBatches: [{ date: "2026-12-05", label: "Saturday departure", whatsappGroupLink: "" }],
+    }
+  );
+
+  assert.deepEqual(errors, {});
 });
 
 test("forms without departurePlans keep required-field and batch checks", () => {
@@ -125,10 +140,10 @@ test("forms without departurePlans keep required-field and batch checks", () => 
     }
   );
 
-  assert.deepEqual(errors.name, ["Tour Name is required."]);
+  assert.deepEqual(errors.name, ["Tour Name is required. Enter a value, then save again."]);
   assert.deepEqual(errors.trekDateBatches, [
-    "Batch 1: date is required.",
-    "Batch 1: WhatsApp link should start with http:// or https://.",
+    "Batch 1: Start date is required. Choose a date, or remove this batch.",
+    "Batch 1: the WhatsApp link is incomplete. Paste the full group link starting with https://, or leave it blank — this field is optional.",
   ]);
 });
 
@@ -155,4 +170,24 @@ test("decimal ratings and difficulty values outside the select list still pass J
   );
 
   assert.deepEqual(errors, {});
+});
+
+test("daily availability requires a from and until date", () => {
+  const fields = [
+    { key: "name", label: "Camp Name (Full)", type: "text", required: true },
+    { key: "availabilityMode", label: "Date availability", type: "select" },
+    { key: "availableFrom", label: "Available from", type: "date" },
+    { key: "availableUntil", label: "Available until", type: "date" },
+  ];
+  const missing = validateAdminForm(fields, { name: "Alibaug Beach Camping", availabilityMode: "daily" });
+  assert.deepEqual(missing.availableFrom, ["Add the first date this camp is available."]);
+  assert.deepEqual(missing.availableUntil, ["Add the last date this camp is available."]);
+
+  const ok = validateAdminForm(fields, {
+    name: "Alibaug Beach Camping",
+    availabilityMode: "daily",
+    availableFrom: "2026-12-02",
+    availableUntil: "2027-03-31",
+  });
+  assert.deepEqual(ok, {});
 });

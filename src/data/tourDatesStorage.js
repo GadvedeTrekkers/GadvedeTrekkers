@@ -3,6 +3,8 @@
    Shape: { id, tourSlug, tourName, date, label, whatsappGroupLink, createdAt }
 ─────────────────────────────────────────────────────────────── */
 
+import { safeSetLocalJson } from "../utils/safeStorage";
+
 const KEY = "gt_tour_dates";
 
 export function getAllTourDates() {
@@ -36,7 +38,7 @@ export function replaceTourDates(tourSlug, tourName, entries = []) {
         createdAt: entry.createdAt || new Date().toISOString(),
       })),
   ];
-  localStorage.setItem(KEY, JSON.stringify(next));
+  return safeSetLocalJson(KEY, next);
 }
 
 export function getWhatsAppLinkForTourDate(tourSlug, date) {

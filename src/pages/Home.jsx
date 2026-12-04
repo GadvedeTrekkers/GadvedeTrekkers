@@ -1,6 +1,9 @@
 import { Link, useNavigate } from "react-router-dom";
 import React, { Fragment, useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { useSiteContent } from "../config/siteContent";
+import { useSiteContent, useSiteContentWithFallbacks } from "../config/siteContent";
+import { activeHeroSlides, activeTrustItems } from "../../shared/siteContent.js";
+import SectionHead from "../components/SectionHead";
+import { Icon } from "../components/icons";
 import HomeHero, { SmartLink } from "../components/HomeHero";
 import { isHeritageEnabled } from "../data/featureFlags";
 import EnquiryModal from "../components/EnquiryModal";
@@ -98,6 +101,8 @@ function HomeTrekCard({ trek }) {
               src={img}
               alt={i === 0 ? `${trek.name} cover` : `${trek.name} — view ${i + 1}`}
               className="trek-gallery-image"
+              width="400"
+              height="260"
               style={{
                 opacity: i === imgIdx ? 1 : 0,
                 transform: i === imgIdx ? "scale(1.05)" : "scale(1.02)",
@@ -140,27 +145,27 @@ function HomeTrekCard({ trek }) {
       </div>
 
       <div className="trek-card-body">
+        {/* t154u mockup order: title (wraps) → rating + difficulty → location → price → CTA */}
         <div className="trek-card-topline">
-          <div>
-            <h2 className="trek-card-title">{trek.name}</h2>
-            <p className="trek-location">📍 {trek.location}</p>
+          <h2 className="trek-card-title">{trek.name}</h2>
+          <div className="trek-chip-row trek-card-meta">
+            <TripRating item={trek} />
+            {trek.difficulty && (
+              <span
+                className={`trek-chip ${
+                  trek.difficulty === "Easy"
+                    ? "chip-easy"
+                    : trek.difficulty === "Medium"
+                    ? "chip-medium"
+                    : "chip-hard"
+                }`}
+              >
+                {trek.difficulty}
+              </span>
+            )}
+            {trek.duration && <span className="trek-chip chip-neutral"><Icon name="clock" size={14} /> {trek.duration}</span>}
           </div>
-          <TripRating item={trek} />
-        </div>
-
-        <div className="trek-chip-row">
-          <span
-            className={`trek-chip ${
-              trek.difficulty === "Easy"
-                ? "chip-easy"
-                : trek.difficulty === "Medium"
-                ? "chip-medium"
-                : "chip-hard"
-            }`}
-          >
-            {trek.difficulty}
-          </span>
-          {trek.duration && <span className="trek-chip chip-neutral">⏱ {trek.duration}</span>}
+          {trek.location && <p className="trek-location"><Icon name="pin" size={14} /> {trek.location}</p>}
         </div>
 
         <div className="trek-pricing">
@@ -173,7 +178,7 @@ function HomeTrekCard({ trek }) {
 
         {upcomingLabel(trek.nextDate) && (
           <div className="trek-next-date">
-            <span className="trek-next-label">📅 Next</span>
+            <span className="trek-next-label"><Icon name="calendar" size={14} /> Next</span>
             <span>{trek.nextDate}</span>
           </div>
         )}
@@ -200,15 +205,15 @@ function HomeTrekCard({ trek }) {
 /* Region names/icons are UI labels for the admin "Region" options; the cards themselves (which regions,
    their trips and photo) come from the published tours (t129u). */
 const REGION_LABELS = {
-  himachal: { label: "Himachal Tours", icon: "🏔️" },
-  kashmir: { label: "Kashmir & Leh Tours", icon: "🌷" },
-  northeast: { label: "NorthEast Tours", icon: "🌿" },
-  rajasthan: { label: "Rajasthan Tours", icon: "🏰" },
-  kerala: { label: "Kerala Tours", icon: "🌴" },
-  uttarakhand: { label: "Uttarakhand Tours", icon: "⛪" },
-  goa: { label: "Goa Tours", icon: "🏖️" },
-  maharashtra: { label: "Maharashtra Tours", icon: "🌊" },
-  karnataka: { label: "Karnataka Tours", icon: "🛕" },
+  himachal: { label: "Himachal Tours", icon: "trek" },
+  kashmir: { label: "Kashmir & Leh Tours", icon: "flower" },
+  northeast: { label: "NorthEast Tours", icon: "leaf" },
+  rajasthan: { label: "Rajasthan Tours", icon: "fort" },
+  kerala: { label: "Kerala Tours", icon: "palm" },
+  uttarakhand: { label: "Uttarakhand Tours", icon: "temple" },
+  goa: { label: "Goa Tours", icon: "umbrella" },
+  maharashtra: { label: "Maharashtra Tours", icon: "waves" },
+  karnataka: { label: "Karnataka Tours", icon: "temple" },
 };
 
 function tourCategoriesFrom(tours) {
@@ -220,7 +225,7 @@ function tourCategoriesFrom(tours) {
     byRegion.get(region).push(t);
   }
   return [...byRegion.entries()].map(([region, list]) => {
-    const meta = REGION_LABELS[region] || { label: `${region.charAt(0).toUpperCase()}${region.slice(1)} Tours`, icon: "🧭" };
+    const meta = REGION_LABELS[region] || { label: `${region.charAt(0).toUpperCase()}${region.slice(1)} Tours`, icon: "compass" };
     let image = "";
     for (const t of list) {
       let gallery = [];
@@ -236,7 +241,7 @@ function TourCategoryCard({ cat }) {
   const [hovered, setHovered] = useState(false);
   const navigate = useNavigate();
   return (
-    <div className="col-6 col-md-4 col-lg-4">
+    <div className="tours-grid__item">
       <div
         onClick={() => navigate("/tours", { state: { region: cat.region } })}
         onMouseEnter={() => setHovered(true)}
@@ -247,7 +252,7 @@ function TourCategoryCard({ cat }) {
           overflow: "hidden",
           cursor: "pointer", 
           aspectRatio: "4/3",
-          border: "2px solid #000",
+          border: "1px solid #e3ece7",
           boxShadow: hovered 
             ? "0 50px 100px rgba(0, 0, 0, 0.35), 0 25px 50px rgba(17, 24, 39, 0.30), 0 12px 24px rgba(15, 111, 74, 0.25), 0 6px 12px rgba(0, 0, 0, 0.20)"
             : "0 6px 16px rgba(17, 24, 39, 0.12), 0 3px 8px rgba(0, 0, 0, 0.08)",
@@ -258,6 +263,8 @@ function TourCategoryCard({ cat }) {
         <img
           src={cat.image}
           alt={cat.label}
+          width="400"
+          height="300"
           loading="lazy"
           onError={handleImageError}
           style={{
@@ -277,7 +284,7 @@ function TourCategoryCard({ cat }) {
           position: "absolute", inset: 0, display: "flex", flexDirection: "column",
           justifyContent: "flex-end", padding: "14px 16px",
         }}>
-          <div style={{ fontSize: "1.5rem", marginBottom: 4 }}>{cat.icon}</div>
+          <div style={{ marginBottom: 4, color: "#fff" }}><Icon name={cat.icon} size={26} /></div>
           <div style={{ color: "#fff", fontWeight: 800, fontSize: "clamp(0.85rem,2.2vw,1rem)", lineHeight: 1.25, marginBottom: 3 }}>
             {cat.label}
           </div>
@@ -345,7 +352,7 @@ function IVDestCard({ dest, idx, onEnquire }) {
           color: "#fff", borderRadius: 8, padding: "3px 10px",
           fontSize: "0.7rem", fontWeight: 700, letterSpacing: 0.5,
         }}>
-          ⏱ {dest.duration}
+          <Icon name="clock" size={13} /> {dest.duration}
         </div>
       </div>
 
@@ -354,13 +361,13 @@ function IVDestCard({ dest, idx, onEnquire }) {
           {dest.subtitle}
         </div>
         <h6 style={{ fontWeight: 800, fontSize: "0.95rem", color: "#111827", marginBottom: 8, lineHeight: 1.35 }}>
-          {dest.icon} {dest.title}
+          {dest.icon && <><Icon emoji={dest.icon} size={16} /> </>}{dest.title}
         </h6>
 
         {/* Best For badge */}
         <div style={{ marginBottom: 10 }}>
           <span style={{ background: "#f0fdf4", color: "#065f46", border: "1px solid #bbf7d0", borderRadius: 20, padding: "3px 10px", fontSize: "0.7rem", fontWeight: 600 }}>
-            🎓 {(dest.bestFor || "Student groups").split("&")[0].trim()}
+            <Icon name="graduation" size={13} /> {(dest.bestFor || "Student groups").split("&")[0].trim()}
           </span>
         </div>
 
@@ -374,7 +381,7 @@ function IVDestCard({ dest, idx, onEnquire }) {
         <ul style={{ listStyle: "none", padding: 0, margin: "0 0 14px", flex: 1 }}>
           {(dest.highlights || []).slice(0, 3).map((h) => (
             <li key={h} style={{ fontSize: "0.78rem", color: "#374151", marginBottom: 5, display: "flex", gap: 7, alignItems: "flex-start" }}>
-              <span style={{ color: "#059669", fontWeight: 700, flexShrink: 0, marginTop: 1 }}>✔</span>
+              <span style={{ color: "#059669", fontWeight: 700, flexShrink: 0, marginTop: 1 }}><Icon name="check" size={14} /></span>
               <span>{h}</span>
             </li>
           ))}
@@ -521,12 +528,16 @@ function SlidingCards({ items, visibleCount = 3, interval = 4200, renderCard }) 
 // ─── Home ─────────────────────────────────────────────────────────────────────
 function Home() {
   // All copy below comes from Admin → Settings → Site Content (t129u). Unset / unpublished = section hidden.
-  const heroSlides = useSiteContent("home.hero")?.slides || [];
+  const heroContent = useSiteContent("home.hero");
+  const heroSlides = activeHeroSlides(heroContent?.slides || []);
+  const heroTrust = activeTrustItems(useSiteContent("home.heroTrust")?.items || []);
   const visibleStats = useSiteContent("home.stats")?.items || [];
   const testimonials = useSiteContent("home.testimonials");
   const services = useSiteContent("home.services");
   const cta = useSiteContent("home.cta");
   const localSeo = useSiteContent("home.localSeo");
+  // Section headings: Admin → Site Content → "Home section headings"; existing wording is the default (UI audit t151u).
+  const headings = useSiteContentWithFallbacks("home.sections") || {};
   const CPP = 4;
   const [loadedCount, setLoadedCount] = useState(CPP);
   const [page, setPage]               = useState(0);
@@ -739,75 +750,6 @@ function Home() {
         .ht-slide-in-right  { opacity: 0; transform: translateX(40px); }
         .ht-slide-in-left   { opacity: 0; transform: translateX(-40px); }
 
-        /* Hero */
-        .ht-hero-overlay {
-          position: absolute; inset: 0;
-          background: linear-gradient(160deg, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.28) 100%);
-        }
-        .ht-hero-content { position: relative; z-index: 2; }
-        .ht-hero-kicker {
-          display: inline-block;
-          background: rgba(255,255,255,0.15);
-          backdrop-filter: blur(6px);
-          border: 1px solid rgba(255,255,255,0.25);
-          color: #fff;
-          font-size: 0.75rem;
-          font-weight: 700;
-          letter-spacing: 0.16em;
-          text-transform: uppercase;
-          padding: 6px 16px;
-          border-radius: 999px;
-          margin-bottom: 18px;
-        }
-        .ht-hero-headline {
-          font-size: clamp(2.2rem, 5.5vw, 4rem);
-          font-weight: 800;
-          line-height: 1.15;
-          letter-spacing: -0.02em;
-          color: #fff;
-          margin-bottom: 18px;
-        }
-        .ht-hero-headline .ht-accent {
-          color: #4ade80;
-          position: relative;
-        }
-        .ht-hero-sub {
-          font-size: clamp(0.95rem, 2vw, 1.15rem);
-          color: rgba(255,255,255,0.88);
-          max-width: 560px;
-          margin: 0 auto 28px;
-          line-height: 1.65;
-        }
-        .ht-hero-cta {
-          display: inline-flex; align-items: center; gap: 8px;
-          background: #16a34a;
-          color: #fff;
-          font-weight: 700;
-          font-size: 1rem;
-          padding: 14px 32px;
-          border-radius: 999px;
-          text-decoration: none;
-          box-shadow: 0 8px 28px rgba(22,163,74,0.4);
-          transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-        .ht-hero-cta:hover {
-          transform: translateY(-3px);
-          box-shadow: 0 14px 36px rgba(22,163,74,0.5);
-          color: #fff;
-        }
-        .ht-hero-cta-outline {
-          display: inline-flex; align-items: center; gap: 6px;
-          border: 2px solid rgba(255,255,255,0.7);
-          color: #fff;
-          font-weight: 600;
-          font-size: 0.95rem;
-          padding: 13px 28px;
-          border-radius: 999px;
-          text-decoration: none;
-          transition: background 0.2s ease, color 0.2s ease;
-        }
-        .ht-hero-cta-outline:hover { background: #fff; color: #16a34a; }
-
         /* Service cards */
         .ht-svc-card {
           border-radius: 18px;
@@ -844,18 +786,15 @@ function Home() {
           border-radius: 999px;
           white-space: nowrap;
         }
-
-        /* Hero slide BG zoom */
-        @keyframes htZoom {
-          0%   { transform: scale(1); }
-          50%  { transform: scale(1.06); }
-          100% { transform: scale(1); }
-        }
-        .ht-hero-bg { animation: htZoom 22s ease-in-out infinite; }
       `}</style>
 
       {/* ================= HERO (slides from Admin → Site Content → Hero slides) ================= */}
-      <HomeHero slides={heroSlides} />
+      <HomeHero
+        slides={heroSlides}
+        plain={heroContent || {}}
+        trust={heroTrust}
+        fallbackImage={activeTreks.find((t) => t.image && !/^data:/i.test(t.image))?.image || ""}
+      />
 
       {/* ================= STATS TRUST BAR ================= */}
       {visibleStats.length > 0 && (
@@ -883,20 +822,9 @@ function Home() {
       >
         <div className="container">
 
-          {/* Section header */}
-          <div className="text-center mb-4">
-            <span
-              style={{
-                color: "#16a34a",
-                fontWeight: 700,
-                fontSize: "0.8rem",
-                letterSpacing: "0.14em",
-                textTransform: "uppercase",
-              }}
-            >
-              Featured Experiences
-            </span>
-            <h2 className="fw-bold mt-1 mb-3">— TREKS &amp; CAMPING —</h2>
+          {/* Section header (one shared pattern — SectionHead) */}
+          <div className="mb-4">
+            <SectionHead eyebrow={headings.treksEyebrow} title={headings.treksTitle} />
 
             {/* SEO-rich description */}
             {activeTreks.length > 0 && (
@@ -922,9 +850,9 @@ function Home() {
                 <ProductCardSkeleton count={4} />
               </div>
             ) : (
-              <div ref={gridRef} className={`row g-3 ht-grid-wrap ${slideAnim}`}>
+              <div ref={gridRef} className={`home-cards-grid ht-grid-wrap ${slideAnim}`}>
                 {visibleTreks.map((trek) => (
-                  <div className="col-12 col-sm-6 col-md-3" key={trek.name}>
+                  <div className="home-cards-grid__item" key={trek.name}>
                     <HomeTrekCard trek={trek} />
                   </div>
                 ))}
@@ -977,16 +905,10 @@ function Home() {
       {/* ================= TOUR CATEGORIES ================= */}
       {activeTours.length > 0 && <section className="py-5 bg-light">
         <div className="container">
-          <div className="text-center mb-5">
-            <span style={{ color: "#16a34a", fontWeight: 700, fontSize: "0.8rem", letterSpacing: "0.14em", textTransform: "uppercase" }}>
-              PAN-India Travel
-            </span>
-            <h2 className="fw-bold mt-1 mb-2">— EXPLORE TOURS BY REGION —</h2>
-            <p className="text-muted mx-auto" style={{ maxWidth: 580, fontSize: "0.96rem" }}>
-              From Himalayan peaks to coastal shores — choose your next adventure.
-            </p>
+          <div className="mb-5">
+            <SectionHead eyebrow={headings.toursEyebrow} title={headings.toursTitle} subtitle={headings.toursSubtitle} />
           </div>
-          <div className="row g-3">
+          <div className="tours-grid">
             {tourCategoriesFrom(activeTours).map((cat) => (
               <TourCategoryCard key={cat.region} cat={cat} />
             ))}
@@ -1002,8 +924,7 @@ function Home() {
       {/* ================= POPULAR CAMPSITES ================= */}
       {campsiteCards.length > 0 && <section className="py-5">
         <div className="container">
-          <h2 className="text-center fw-bold">Explore Campsites</h2>
-          <p className="text-center text-muted mb-5">Discover beach, lake, mountain, and forest camping getaways.</p>
+          <SectionHead title={headings.campsitesTitle} subtitle={headings.campsitesSubtitle} className="mb-5" />
           <SlidingCards
             items={campsiteCards}
             visibleCount={3}
@@ -1011,7 +932,7 @@ function Home() {
               <div 
                 className="card h-100 text-center" 
                 style={{
-                  border: "2px solid #000",
+                  border: "1px solid #e3ece7",
                   borderRadius: "22px",
                   overflow: "hidden",
                   boxShadow: "0 6px 16px rgba(17, 24, 39, 0.12), 0 3px 8px rgba(0, 0, 0, 0.08)",
@@ -1024,7 +945,7 @@ function Home() {
                   e.currentTarget.style.transform = "translateY(0) scale(1)";
                 }}
               >
-                <img src={camp.img} className="card-img-top standard-img" alt={camp.name} loading="lazy" onError={handleImageError} />
+                <img src={camp.img} className="card-img-top standard-img" alt={camp.name} width="400" height="300" loading="lazy" onError={handleImageError} />
                 <div className="card-body d-flex flex-column">
                   <h5>{camp.name}</h5>
                   <p className="text-muted small mb-2">{camp.location}</p>
@@ -1053,8 +974,7 @@ function Home() {
       {/* ================= HERITAGE WALKS ================= */}
       {isHeritageEnabled() && heritageCards.length > 0 && <section className="py-5">
         <div className="container">
-          <h2 className="text-center fw-bold">Explore Pune Heritage Walks</h2>
-          <p className="text-center text-muted mb-5">Discover history, culture, and hidden gems of Pune.</p>
+          <SectionHead title={headings.heritageTitle} subtitle={headings.heritageSubtitle} className="mb-5" />
 
           {(() => {
             // t129u: walks come from Admin → Listings → Heritage Walks (published records only).
@@ -1064,7 +984,7 @@ function Home() {
                 {heritage.map((item, i) => (
                   <div className="col-md-4" key={i}>
                     <div className="card border-0 shadow-sm h-100 text-center">
-                      <img src={item.img} className="card-img-top standard-img" alt={item.name} loading="lazy" onError={handleImageError} />
+                      <img src={item.img} className="card-img-top standard-img" alt={item.name} width="400" height="300" loading="lazy" onError={handleImageError} />
                       <div className="card-body d-flex flex-column">
                         <h5>{item.name}</h5>
                         <h6 className="fw-bold text-success">{item.price}</h6>
@@ -1095,8 +1015,7 @@ function Home() {
       {/* ================= RENTALS ================= */}
       {tentRentalCards.length > 0 && <section className="py-5">
         <div className="container">
-          <h2 className="text-center fw-bold">Adventure Rentals & Essentials</h2>
-          <p className="text-center text-muted mb-5">Browse listed tent rentals ready for your next trek, campsite, or outdoor event.</p>
+          <SectionHead title={headings.rentalsTitle} subtitle={headings.rentalsSubtitle} className="mb-5" />
 
           <SlidingCards
             items={tentRentalCards}
@@ -1105,7 +1024,7 @@ function Home() {
               <div 
                 className="card h-100 text-center" 
                 style={{
-                  border: "2px solid #000",
+                  border: "1px solid #e3ece7",
                   borderRadius: "22px",
                   overflow: "hidden",
                   boxShadow: "0 6px 16px rgba(17, 24, 39, 0.12), 0 3px 8px rgba(0, 0, 0, 0.08)",
@@ -1120,7 +1039,7 @@ function Home() {
                   e.currentTarget.style.boxShadow = "0 6px 16px rgba(17, 24, 39, 0.12), 0 3px 8px rgba(0, 0, 0, 0.08)";
                 }}
               >
-                <img src={item.img} className="card-img-top standard-img" alt={item.name} loading="lazy" onError={handleImageError} />
+                <img src={item.img} className="card-img-top standard-img" alt={item.name} width="400" height="300" loading="lazy" onError={handleImageError} />
                 <div className="card-body d-flex flex-column">
                   <h5>{item.name}</h5>
                   <p className="text-muted small mb-2">{item.location}</p>
@@ -1149,12 +1068,8 @@ function Home() {
       {/* ================= CORPORATE / BUDGET TOURS ================= */}
       {ivDestinations.length > 0 && <section className="py-5" style={{ background: "linear-gradient(180deg,#f0fdf4 0%,#eff6ff 100%)" }}>
         <div className="container">
-          <div className="text-center mb-4">
-            <span style={{ background: "#dbeafe", color: "#1d4ed8", borderRadius: 20, padding: "4px 16px", fontSize: "0.75rem", fontWeight: 700, letterSpacing: 1, textTransform: "uppercase" }}>
-              🎓 School & College Packages
-            </span>
-            <h2 className="fw-bold mt-2 mb-1">College Industrial Visits</h2>
-            <p className="text-muted mb-0">Safe, affordable student group trips with a full day-by-day itinerary.</p>
+          <div className="mb-4">
+            <SectionHead eyebrow={headings.collegeEyebrow} title={headings.collegeTitle} subtitle={headings.collegeSubtitle} />
           </div>
 
           <div style={{ marginBottom: 32 }}>
@@ -1183,10 +1098,8 @@ function Home() {
       {testimonials && (
       <section className="ht-testimonials-section py-5">
         <div className="container">
-          <div className="text-center mb-5">
-            {testimonials.eyebrow && <span className="ht-section-eyebrow">{testimonials.eyebrow}</span>}
-            {testimonials.title && <h2 className="ht-section-title">{testimonials.title}</h2>}
-            {testimonials.subtitle && <p className="ht-section-sub">{testimonials.subtitle}</p>}
+          <div className="mb-5">
+            <SectionHead eyebrow={testimonials.eyebrow} title={testimonials.title} subtitle={testimonials.subtitle} />
           </div>
           <div className="row g-4">
             {testimonials.items.map((t, i) => (
@@ -1215,14 +1128,8 @@ function Home() {
       {services && (
       <section className="py-5" style={{ background: "#f8fffe" }}>
         <div className="container">
-          <div className="text-center mb-5">
-            {services.eyebrow && (
-              <span style={{ color: "#16a34a", fontWeight: 700, fontSize: "0.8rem", letterSpacing: "0.14em", textTransform: "uppercase" }}>
-                {services.eyebrow}
-              </span>
-            )}
-            {services.title && <h2 className="fw-bold mt-1 mb-2">{services.title}</h2>}
-            {services.subtitle && <p className="text-muted">{services.subtitle}</p>}
+          <div className="mb-5">
+            <SectionHead eyebrow={services.eyebrow} title={services.title} subtitle={services.subtitle} />
           </div>
 
           <div className="row g-4">

@@ -1,0 +1,16 @@
+/* Admin login — UI audit t151u: the Sign In button was pale mint (#e0f2f1) and looked disabled. */
+.login-form__submit {
+  background: #1d8a4e;
+  color: #fff;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: background 0.18s ease, box-shadow 0.18s ease;
+}
+.login-form__submit:hover:not(:disabled) { background: #166b3c; color: #fff; }
+.login-form__submit:focus-visible { outline: 3px solid #86efac; outline-offset: 2px; }
+.login-form__submit:disabled {
+  background: #6b726d;
+  color: #cfd3cf;
+  cursor: not-allowed;
+}

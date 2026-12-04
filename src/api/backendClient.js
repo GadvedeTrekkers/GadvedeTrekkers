@@ -36,7 +36,9 @@ export async function apiRequest(path, { method = "GET", body, admin = false } =
       if (window.location.pathname.startsWith('/admin') && !window.location.pathname.includes('/login')) {
         window.location.href = '/admin/login';
       }
-      throw new Error("No authentication token found. Please log in again.");
+      const authError = new Error("No authentication token found. Please log in again.");
+      authError.status = 401;
+      throw authError;
     }
     headers["Authorization"] = `Bearer ${token}`;
     console.log("apiRequest: Making authenticated request to", path);
@@ -62,7 +64,10 @@ export async function apiRequest(path, { method = "GET", body, admin = false } =
       if (window.location.pathname.startsWith('/admin') && !window.location.pathname.includes('/login')) {
         window.location.href = '/admin/login';
       }
-      throw new Error("Your session has expired. Please log in again.");
+      const expired = new Error("Your session has expired. Please log in again.");
+      expired.status = 401;
+      expired.payload = { success: false, error: "Unauthorized" };
+      throw expired;
     }
 
     if (response.status === 204) {
@@ -74,7 +79,10 @@ export async function apiRequest(path, { method = "GET", body, admin = false } =
     if (!response.ok) {
       const errorMsg = payload?.error || payload?.message || `Request failed: ${response.status}`;
       console.error("apiRequest: Request failed -", errorMsg);
-      throw new Error(errorMsg);
+      const requestError = new Error(typeof errorMsg === "string" ? errorMsg : "Request failed");
+      requestError.status = response.status;
+      requestError.payload = payload;
+      throw requestError;
     }
 
     return payload?.data ?? payload;
@@ -82,7 +90,10 @@ export async function apiRequest(path, { method = "GET", body, admin = false } =
     // Real network failures from fetch itself (backend down, CORS, DNS, etc.)
     if (error instanceof TypeError) {
       console.error("apiRequest: Network error - backend might be down", error);
-      throw new Error("Cannot connect to backend. Please ensure the backend server is running at " + API_BASE_URL);
+      const networkError = new Error("Cannot connect to backend. Please ensure the backend server is running at " + API_BASE_URL);
+      networkError.name = "TypeError";
+      networkError.status = 0;
+      throw networkError;
     }
     throw error;
   }

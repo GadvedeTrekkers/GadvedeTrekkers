@@ -2,6 +2,7 @@ import ManagePage from "./ManagePage";
 import { slugifyTrekName } from "../utils/slugify";
 import { replaceTrekDates } from "../data/trekDatesStorage";
 import { CATALOG_HUBS, hubBySlug } from "../data/catalogHubs";
+import { safeSetSessionJson } from "../utils/safeStorage";
 
 const parseDisplayDate = (value) => {
   if (!value) return "";
@@ -85,7 +86,7 @@ const FIELDS = [
   { key: "reviews",       label: "Review Count",           type: "number",  placeholder: "190", col: 4 },
   { key: "imageGallery",  label: "Trek Banner Images",     type: "imageGallery", col: 12 },
   { key: "itineraryPdfUrl", label: "Itinerary PDF URL", placeholder: "/itineraries/trek-name.pdf or https://...", col: 12 },
-  { key: "trekDateBatches", label: "Trek Dates & WhatsApp Group Links", type: "trekDates", col: 12 },
+  { key: "trekDateBatches", label: "Trek Dates (WhatsApp group link optional)", type: "trekDates", col: 12 },
 
   /* ── Trek Details ── */
   { key: "baseVillage",       label: "Base Village",         placeholder: "Pachnai Village", col: 4 },
@@ -343,7 +344,7 @@ function handleTrekPersist(item) {
 function handlePreview(form) {
   const prepared = prepareTrekForm(form);
   const slug = slugifyTrekName(prepared.name || "trek-preview");
-  sessionStorage.setItem("gt_trek_preview", JSON.stringify(prepared));
+  safeSetSessionJson("gt_trek_preview", prepared);
   window.open(`/treks/${slug}?preview=1`, "_blank");
 }
 
